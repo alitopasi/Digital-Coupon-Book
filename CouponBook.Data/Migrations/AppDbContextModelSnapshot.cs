@@ -22,7 +22,7 @@ namespace CouponBook.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("CouponBook.Data.Entities.AuditLog", b =>
+            modelBuilder.Entity("CouponBook.Data.Entities.ActivityLog", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -34,6 +34,13 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<int?>("ActorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ActorType")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -60,14 +67,83 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int?>("UserId")
+                    b.HasKey("Id");
+
+                    b.ToTable("ActivityLogs");
+                });
+
+            modelBuilder.Entity("CouponBook.Data.Entities.Admin", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("Email")
+                        .IsUnique();
 
-                    b.ToTable("AuditLogs");
+                    b.ToTable("Admins");
+                });
+
+            modelBuilder.Entity("CouponBook.Data.Entities.AppContent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AppContents");
                 });
 
             modelBuilder.Entity("CouponBook.Data.Entities.Book", b =>
@@ -114,6 +190,10 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal>("TotalFaceValue")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
                     b.Property<int>("ValidityDays")
                         .HasColumnType("integer");
 
@@ -129,50 +209,6 @@ namespace CouponBook.Data.Migrations
 
                             t.HasCheckConstraint("book_validity_positive", "\"ValidityDays\" > 0");
                         });
-                });
-
-            modelBuilder.Entity("CouponBook.Data.Entities.Branch", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Address")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<decimal?>("Latitude")
-                        .HasPrecision(9, 6)
-                        .HasColumnType("numeric(9,6)");
-
-                    b.Property<decimal?>("Longitude")
-                        .HasPrecision(9, 6)
-                        .HasColumnType("numeric(9,6)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("ProviderId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("WorkingHours")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Branches");
                 });
 
             modelBuilder.Entity("CouponBook.Data.Entities.Category", b =>
@@ -244,6 +280,18 @@ namespace CouponBook.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DescriptionSnapshot")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscountTypeSnapshot")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("DiscountValueSnapshot")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
@@ -382,6 +430,10 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -391,6 +443,16 @@ namespace CouponBook.Data.Migrations
                     b.Property<bool>("IsRead")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("ProviderUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text");
@@ -399,10 +461,12 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("UserId")
+                    b.Property<int?>("UserId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProviderUserId");
 
                     b.HasIndex("UserId");
 
@@ -520,6 +584,9 @@ namespace CouponBook.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("GatewayReference")
+                        .HasColumnType("text");
+
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasColumnType("text");
@@ -541,10 +608,10 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("ProviderTxnId")
+                    b.Property<string>("RawResponse")
                         .HasColumnType("text");
 
-                    b.Property<string>("RawResponse")
+                    b.Property<string>("RefundReason")
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("RefundedAt")
@@ -561,7 +628,7 @@ namespace CouponBook.Data.Migrations
 
                     b.HasIndex("OrderId");
 
-                    b.HasIndex("Provider", "ProviderTxnId")
+                    b.HasIndex("Provider", "GatewayReference")
                         .IsUnique();
 
                     b.ToTable("Payments");
@@ -612,53 +679,26 @@ namespace CouponBook.Data.Migrations
 
             modelBuilder.Entity("CouponBook.Data.Entities.PromoCodeBook", b =>
                 {
-                    b.Property<int>("PromoCodeId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("BookId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("PromoCodeId", "BookId");
-
-                    b.HasIndex("BookId");
-
-                    b.ToTable("PromoCodeBooks");
-                });
-
-            modelBuilder.Entity("CouponBook.Data.Entities.PromoCodeUsage", b =>
-                {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("DiscountAmount")
-                        .HasPrecision(10, 3)
-                        .HasColumnType("numeric(10,3)");
-
-                    b.Property<int>("OrderId")
+                    b.Property<int>("BookId")
                         .HasColumnType("integer");
 
                     b.Property<int>("PromoCodeId")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("UsedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("integer");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("OrderId")
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("PromoCodeId", "BookId")
                         .IsUnique();
 
-                    b.HasIndex("PromoCodeId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("PromoCodeUsages");
+                    b.ToTable("PromoCodeBooks");
                 });
 
             modelBuilder.Entity("CouponBook.Data.Entities.Provider", b =>
@@ -714,13 +754,14 @@ namespace CouponBook.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("BranchId")
-                        .HasColumnType("integer");
-
                     b.Property<int>("ProviderId")
                         .HasColumnType("integer");
 
                     b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -729,10 +770,10 @@ namespace CouponBook.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProviderId");
+
                     b.HasIndex("UserId")
                         .IsUnique();
-
-                    b.HasIndex("ProviderId", "BranchId");
 
                     b.ToTable("ProviderUsers");
                 });
@@ -801,15 +842,15 @@ namespace CouponBook.Data.Migrations
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
 
-                    b.Property<int>("BranchId")
-                        .HasColumnType("integer");
-
                     b.Property<int>("CustomerVoucherId")
                         .HasColumnType("integer");
 
                     b.Property<decimal>("FaceValueSnapshot")
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
+
+                    b.Property<int>("ProviderId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("ProviderUserId")
                         .HasColumnType("integer");
@@ -826,11 +867,15 @@ namespace CouponBook.Data.Migrations
                     b.Property<int?>("ReversedByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("BranchId");
-
                     b.HasIndex("CustomerVoucherId");
+
+                    b.HasIndex("ProviderId");
 
                     b.HasIndex("ProviderUserId");
 
@@ -870,9 +915,6 @@ namespace CouponBook.Data.Migrations
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("IsBlocked")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("IsCustomer")
                         .HasColumnType("boolean");
 
@@ -906,6 +948,14 @@ namespace CouponBook.Data.Migrations
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("TotalSavings")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
 
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean");
@@ -998,8 +1048,15 @@ namespace CouponBook.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("BookId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeliveryStatus")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("MessageType")
                         .IsRequired()
@@ -1012,16 +1069,22 @@ namespace CouponBook.Data.Migrations
                     b.Property<string>("ProviderReference")
                         .HasColumnType("text");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("UserId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("VoucherId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("BookId");
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("VoucherId");
 
                     b.ToTable("WhatsAppMessages");
                 });
@@ -1090,15 +1153,6 @@ namespace CouponBook.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("CouponBook.Data.Entities.AuditLog", b =>
-                {
-                    b.HasOne("CouponBook.Data.Entities.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId");
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("CouponBook.Data.Entities.Book", b =>
                 {
                     b.HasOne("CouponBook.Data.Entities.City", "City")
@@ -1108,17 +1162,6 @@ namespace CouponBook.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("City");
-                });
-
-            modelBuilder.Entity("CouponBook.Data.Entities.Branch", b =>
-                {
-                    b.HasOne("CouponBook.Data.Entities.Provider", "Provider")
-                        .WithMany("Branches")
-                        .HasForeignKey("ProviderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Provider");
                 });
 
             modelBuilder.Entity("CouponBook.Data.Entities.CustomerVoucher", b =>
@@ -1179,11 +1222,17 @@ namespace CouponBook.Data.Migrations
 
             modelBuilder.Entity("CouponBook.Data.Entities.Notification", b =>
                 {
+                    b.HasOne("CouponBook.Data.Entities.ProviderUser", "ProviderUser")
+                        .WithMany()
+                        .HasForeignKey("ProviderUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CouponBook.Data.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ProviderUser");
 
                     b.Navigation("User");
                 });
@@ -1243,33 +1292,6 @@ namespace CouponBook.Data.Migrations
                     b.Navigation("PromoCode");
                 });
 
-            modelBuilder.Entity("CouponBook.Data.Entities.PromoCodeUsage", b =>
-                {
-                    b.HasOne("CouponBook.Data.Entities.Order", "Order")
-                        .WithMany()
-                        .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("CouponBook.Data.Entities.PromoCode", "PromoCode")
-                        .WithMany()
-                        .HasForeignKey("PromoCodeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("CouponBook.Data.Entities.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Order");
-
-                    b.Navigation("PromoCode");
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("CouponBook.Data.Entities.Provider", b =>
                 {
                     b.HasOne("CouponBook.Data.Entities.Category", "Category")
@@ -1294,15 +1316,6 @@ namespace CouponBook.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.HasOne("CouponBook.Data.Entities.Branch", "Branch")
-                        .WithMany()
-                        .HasForeignKey("ProviderId", "BranchId")
-                        .HasPrincipalKey("ProviderId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Branch");
 
                     b.Navigation("Provider");
 
@@ -1343,15 +1356,15 @@ namespace CouponBook.Data.Migrations
 
             modelBuilder.Entity("CouponBook.Data.Entities.Redemption", b =>
                 {
-                    b.HasOne("CouponBook.Data.Entities.Branch", "Branch")
-                        .WithMany()
-                        .HasForeignKey("BranchId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("CouponBook.Data.Entities.CustomerVoucher", "CustomerVoucher")
                         .WithMany("Redemptions")
                         .HasForeignKey("CustomerVoucherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CouponBook.Data.Entities.Provider", "Provider")
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1361,9 +1374,9 @@ namespace CouponBook.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Branch");
-
                     b.Navigation("CustomerVoucher");
+
+                    b.Navigation("Provider");
 
                     b.Navigation("ProviderUser");
                 });
@@ -1389,11 +1402,25 @@ namespace CouponBook.Data.Migrations
 
             modelBuilder.Entity("CouponBook.Data.Entities.WhatsAppMessage", b =>
                 {
+                    b.HasOne("CouponBook.Data.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CouponBook.Data.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId");
 
+                    b.HasOne("CouponBook.Data.Entities.Voucher", "Voucher")
+                        .WithMany()
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Book");
+
                     b.Navigation("User");
+
+                    b.Navigation("Voucher");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
@@ -1449,8 +1476,6 @@ namespace CouponBook.Data.Migrations
 
             modelBuilder.Entity("CouponBook.Data.Entities.Provider", b =>
                 {
-                    b.Navigation("Branches");
-
                     b.Navigation("Vouchers");
                 });
 

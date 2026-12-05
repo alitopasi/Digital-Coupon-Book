@@ -11,12 +11,12 @@ public class Order
     public decimal Subtotal { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal Amount { get; set; }
-    public string Currency { get; set; } = "JOD";
-    public string PaymentMethod { get; set; } = "card";
+    public string Currency { get; set; } = "JOD"; // Stores the order currency
+    public string PaymentMethod { get; set; } = "card"; // Stores the selected payment method
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
-    public bool IsGift { get; set; }
+    public bool IsGift { get; set; } //order_type (self, gift)
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? PaidAt { get; set; }
+    public DateTime? PaidAt { get; set; } // Records when the order was paid
     public List<Payment> Payments { get; set; } = new();
     public PurchasedBook? PurchasedBook { get; set; }
     public Gift? Gift { get; set; }

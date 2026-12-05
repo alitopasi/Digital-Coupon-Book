@@ -13,7 +13,7 @@ public class PurchasedBook
     public DateTime PurchasedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
     public PurchasedBookStatus Status { get; set; } = PurchasedBookStatus.Active;
-    public string BookTitleSnapshot { get; set; } = "";
-    public decimal PriceSnapshot { get; set; }
+    public string BookTitleSnapshot { get; set; } = ""; //
+    public decimal PriceSnapshot { get; set; } //
     public List<CustomerVoucher> Vouchers { get; set; } = new();
 }

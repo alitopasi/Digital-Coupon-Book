@@ -7,6 +7,8 @@ public class ActivityLog
     public string Action { get; set; } = "";
     public string EntityType { get; set; } = "";
     public string EntityId { get; set; } = "";
+    public int? AdminId { get; set; }
+    public Admin? Admin { get; set; }
     public string Result { get; set; } = ""; //
     public string? Reason { get; set; } //
     public string? MetadataJson { get; set; }

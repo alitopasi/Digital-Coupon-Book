@@ -11,6 +11,8 @@ public class Admin
     public string PasswordHash { get; set; } = "";
 
     public bool TwoFactorEnabled { get; set; } = true;
+    public ICollection<ActivityLog> ActivityLogs { get; set; }
+    = new List<ActivityLog>();
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -42,6 +42,9 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("AdminId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -68,6 +71,8 @@ namespace CouponBook.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
 
                     b.ToTable("ActivityLogs");
                 });
@@ -1153,6 +1158,16 @@ namespace CouponBook.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("CouponBook.Data.Entities.ActivityLog", b =>
+                {
+                    b.HasOne("CouponBook.Data.Entities.Admin", "Admin")
+                        .WithMany("ActivityLogs")
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Admin");
+                });
+
             modelBuilder.Entity("CouponBook.Data.Entities.Book", b =>
                 {
                     b.HasOne("CouponBook.Data.Entities.City", "City")
@@ -1448,6 +1463,11 @@ namespace CouponBook.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CouponBook.Data.Entities.Admin", b =>
+                {
+                    b.Navigation("ActivityLogs");
                 });
 
             modelBuilder.Entity("CouponBook.Data.Entities.Book", b =>

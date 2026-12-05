@@ -319,6 +319,11 @@ public class AppDbContext : IdentityUserContext<User, int>
 
             
             entity.Property(x => x.ActorType).HasConversion<string>();
+
+            entity.HasOne(x => x.Admin)
+              .WithMany(x => x.ActivityLogs)
+              .HasForeignKey(x => x.AdminId)
+              .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

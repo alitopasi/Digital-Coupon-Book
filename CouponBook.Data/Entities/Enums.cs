@@ -11,3 +11,6 @@ public enum CustomerVoucherStatus { Available, PartlyUsed, Used, Expired }
 public enum GiftStatus { Sent, Claimed }
 public enum PromoDiscountType { Percentage, FixedAmount }
 public enum MessageDeliveryStatus { Pending, Sent, Delivered, Failed }
+public enum UserStatus { Active, Blocked }
+public enum ActorType { Customer, ProviderUser, Admin, System }
+public enum RedemptionStatus { Used, Reversed }

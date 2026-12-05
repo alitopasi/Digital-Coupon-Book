@@ -9,11 +9,10 @@ public class AppDbContext : IdentityUserContext<User, int>
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
     }
-
+    //User DbSet Inherited from IdentityUserContext<User, int>
     public DbSet<City> Cities => Set<City>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Provider> Providers => Set<Provider>();
-    public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<ProviderUser> ProviderUsers => Set<ProviderUser>();
     public DbSet<Book> Books => Set<Book>();
     public DbSet<Voucher> Vouchers => Set<Voucher>();
@@ -25,12 +24,13 @@ public class AppDbContext : IdentityUserContext<User, int>
     public DbSet<Gift> Gifts => Set<Gift>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
     public DbSet<PromoCodeBook> PromoCodeBooks => Set<PromoCodeBook>();
-    public DbSet<PromoCodeUsage> PromoCodeUsages => Set<PromoCodeUsage>();
     public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
     public DbSet<WhatsAppMessage> WhatsAppMessages => Set<WhatsAppMessage>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<Notification> Notifications => Set<Notification>();
-    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
+    public DbSet<Admin> Admins => Set<Admin>();
+    public DbSet<AppContent> AppContents => Set<AppContent>();
 
     protected override void OnModelCreating(ModelBuilder m)
     {
@@ -42,6 +42,10 @@ public class AppDbContext : IdentityUserContext<User, int>
             entity.Property(x => x.FullName).HasMaxLength(150);
             entity.Property(x => x.Language).HasMaxLength(5);
             entity.HasIndex(x => x.PhoneNumber).IsUnique();
+
+            
+            entity.Property(x => x.Status).HasConversion<string>();
+            entity.Property(x => x.TotalSavings).HasPrecision(10, 3);
         });
 
         m.Entity<Category>(entity =>
@@ -60,20 +64,24 @@ public class AppDbContext : IdentityUserContext<User, int>
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        m.Entity<Branch>(entity =>
+        m.Entity<Admin>(entity =>
         {
-            entity.Property(x => x.Status).HasConversion<string>();
-            entity.Property(x => x.Latitude).HasPrecision(9, 6);
-            entity.Property(x => x.Longitude).HasPrecision(9, 6);
+            entity.HasKey(x => x.Id);
 
-            entity.HasOne(x => x.Provider)
-                .WithMany(x => x.Branches)
-                .HasForeignKey(x => x.ProviderId);
+            entity.HasIndex(x => x.Email)
+                .IsUnique();
         });
+
+        m.Entity<AppContent>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+        });
+
 
         m.Entity<ProviderUser>(entity =>
         {
-            entity.Ignore("Type");
+            
+            entity.Property(x => x.Type).HasConversion<string>();
 
             entity.Property(x => x.Status).HasConversion<string>();
             entity.HasIndex(x => x.UserId).IsUnique();
@@ -87,19 +95,15 @@ public class AppDbContext : IdentityUserContext<User, int>
                 .WithMany()
                 .HasForeignKey(x => x.ProviderId)
                 .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasOne(x => x.Branch)
-                .WithMany()
-                .HasForeignKey(x => new { x.ProviderId, x.BranchId })
-                .HasPrincipalKey(x => new { x.ProviderId, x.Id })
-                .IsRequired()
-                .OnDelete(DeleteBehavior.Restrict);
         });
 
         m.Entity<Book>(entity =>
         {
             entity.Property(x => x.Price).HasPrecision(10, 3);
             entity.Property(x => x.Status).HasConversion<string>();
+
+            
+            entity.Property(x => x.TotalFaceValue).HasPrecision(10, 3);
 
             entity.HasOne(x => x.City)
                 .WithMany()
@@ -166,7 +170,7 @@ public class AppDbContext : IdentityUserContext<User, int>
         {
             entity.Property(x => x.Status).HasConversion<string>();
             entity.Property(x => x.Amount).HasPrecision(10, 3);
-            entity.HasIndex(x => new { x.Provider, x.ProviderTxnId }).IsUnique();
+            entity.HasIndex(x => new { x.Provider, x.GatewayReference }).IsUnique();
             entity.HasIndex(x => x.IdempotencyKey).IsUnique();
         });
 
@@ -190,6 +194,11 @@ public class AppDbContext : IdentityUserContext<User, int>
         {
             entity.Property(x => x.Status).HasConversion<string>();
             entity.Property(x => x.FaceValueSnapshot).HasPrecision(10, 3);
+
+            
+            entity.Property(x => x.DiscountTypeSnapshot).HasConversion<string>();
+            entity.Property(x => x.DiscountValueSnapshot).HasPrecision(10, 3);
+
             entity.HasIndex(x => x.Code).IsUnique();
             entity.HasIndex(x => new { x.PurchasedBookId, x.VoucherId }).IsUnique();
 
@@ -202,14 +211,17 @@ public class AppDbContext : IdentityUserContext<User, int>
             entity.Property(x => x.FaceValueSnapshot).HasPrecision(10, 3);
             entity.Property(x => x.BillAmount).HasPrecision(10, 3);
 
+            
+            entity.Property(x => x.Status).HasConversion<string>();
+
             entity.HasOne(x => x.CustomerVoucher)
                 .WithMany(x => x.Redemptions)
                 .HasForeignKey(x => x.CustomerVoucherId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasOne(x => x.Branch)
+            entity.HasOne(x => x.Provider)
                 .WithMany()
-                .HasForeignKey(x => x.BranchId)
+                .HasForeignKey(x => x.ProviderId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(x => x.ProviderUser)
@@ -247,7 +259,10 @@ public class AppDbContext : IdentityUserContext<User, int>
 
         m.Entity<PromoCodeBook>(entity =>
         {
-            entity.HasKey(x => new { x.PromoCodeId, x.BookId });
+            entity.HasKey(x => x.Id);
+
+            entity.HasIndex(x => new { x.PromoCodeId, x.BookId })
+                .IsUnique();
 
             entity.HasOne(x => x.PromoCode)
                 .WithMany(x => x.Books)
@@ -258,27 +273,57 @@ public class AppDbContext : IdentityUserContext<User, int>
                 .HasForeignKey(x => x.BookId);
         });
 
-        m.Entity<PromoCodeUsage>(entity =>
-        {
-            entity.Property(x => x.DiscountAmount).HasPrecision(10, 3);
-            entity.HasIndex(x => x.OrderId).IsUnique();
-        });
-
         m.Entity<OtpCode>()
             .HasIndex(x => new { x.MobileNumber, x.CreatedAt });
 
-        m.Entity<WhatsAppMessage>()
-            .Property(x => x.Status)
-            .HasConversion<string>();
+        m.Entity<WhatsAppMessage>(entity =>
+        {
+            entity.Property(x => x.DeliveryStatus)
+                .HasConversion<string>();
+
+            entity.HasOne(x => x.Book)
+                .WithMany()
+                .HasForeignKey(x => x.BookId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Voucher)
+                .WithMany()
+                .HasForeignKey(x => x.VoucherId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        m.Entity<Notification>(entity =>
+        {
+            entity.Property(x => x.Status)
+                .HasConversion<string>();
+
+            entity.HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.ProviderUser)
+                .WithMany()
+                .HasForeignKey(x => x.ProviderUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         m.Entity<DeviceToken>()
             .HasIndex(x => x.Token)
             .IsUnique();
 
-        m.Entity<AuditLog>(entity =>
+        m.Entity<ActivityLog>(entity =>
         {
             entity.Property(x => x.Action).HasMaxLength(60);
             entity.Property(x => x.EntityType).HasMaxLength(60);
+
+            
+            entity.Property(x => x.ActorType).HasConversion<string>();
+
+            entity.HasOne(x => x.Admin)
+              .WithMany(x => x.ActivityLogs)
+              .HasForeignKey(x => x.AdminId)
+              .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

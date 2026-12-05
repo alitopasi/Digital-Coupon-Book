@@ -244,7 +244,7 @@ public class AdminBooksController : ControllerBase
         }
 
         return _db.Users.AnyAsync(
-            user => user.Id == adminId && user.IsAdmin && !user.IsBlocked,
+            user => user.Id == adminId && user.IsAdmin && user.Status == UserStatus.Active,
             cancellationToken);
     }
 

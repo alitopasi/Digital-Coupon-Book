@@ -113,40 +113,6 @@ public class AdminCatalogController : ControllerBase
         return StatusCode(201, new { id = provider.Id });
     }
 
-    [HttpPost("providers/{providerId:int}/branches")]
-    public async Task<IActionResult> CreateBranch(
-        int providerId,
-        CreateBranchRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!await IsActiveAdminAsync(cancellationToken))
-        {
-            return Forbid();
-        }
-
-        var providerExists = await _db.Providers.AnyAsync(
-            x => x.Id == providerId && x.Status == AccountStatus.Active,
-            cancellationToken);
-
-        if (!providerExists)
-        {
-            return NotFound(new { code = "active_provider_not_found" });
-        }
-
-        var branch = new Branch
-        {
-            ProviderId = providerId,
-            Name = request.Name.Trim(),
-            Address = request.Address.Trim(),
-            Status = AccountStatus.Active
-        };
-
-        _db.Branches.Add(branch);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return StatusCode(201, new { id = branch.Id });
-    }
-
     private Task<bool> IsActiveAdminAsync(CancellationToken cancellationToken)
     {
         if (!int.TryParse(User.FindFirst("sub")?.Value, out var adminId))
@@ -155,7 +121,7 @@ public class AdminCatalogController : ControllerBase
         }
 
         return _db.Users.AnyAsync(
-            x => x.Id == adminId && x.IsAdmin && !x.IsBlocked,
+            x => x.Id == adminId && x.IsAdmin && x.Status == UserStatus.Active,
             cancellationToken);
     }
 }

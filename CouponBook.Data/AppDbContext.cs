@@ -81,7 +81,6 @@ public class AppDbContext : IdentityUserContext<User, int>
         m.Entity<ProviderUser>(entity =>
         {
             
-            entity.Property(x => x.Type).HasConversion<string>();
 
             entity.Property(x => x.Status).HasConversion<string>();
             entity.HasIndex(x => x.UserId).IsUnique();

@@ -9,7 +9,8 @@ public class AppDbContext : IdentityUserContext<User, int>
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
     }
-    //User DbSet Inherited from IdentityUserContext<User, int>
+
+    // User DbSet inherited from IdentityUserContext<User, int>
     public DbSet<City> Cities => Set<City>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Provider> Providers => Set<Provider>();
@@ -43,7 +44,6 @@ public class AppDbContext : IdentityUserContext<User, int>
             entity.Property(x => x.Language).HasMaxLength(5);
             entity.HasIndex(x => x.PhoneNumber).IsUnique();
 
-            
             entity.Property(x => x.Status).HasConversion<string>();
             entity.Property(x => x.TotalSavings).HasPrecision(10, 3);
         });
@@ -67,9 +67,7 @@ public class AppDbContext : IdentityUserContext<User, int>
         m.Entity<Admin>(entity =>
         {
             entity.HasKey(x => x.Id);
-
-            entity.HasIndex(x => x.Email)
-                .IsUnique();
+            entity.HasIndex(x => x.Email).IsUnique();
         });
 
         m.Entity<AppContent>(entity =>
@@ -77,13 +75,10 @@ public class AppDbContext : IdentityUserContext<User, int>
             entity.HasKey(x => x.Id);
         });
 
-
         m.Entity<ProviderUser>(entity =>
         {
-            
-
             entity.Property(x => x.Status).HasConversion<string>();
-            entity.HasIndex(x => x.UserId).IsUnique();
+            entity.HasIndex(x => new { x.UserId, x.ProviderId });
 
             entity.HasOne(x => x.User)
                 .WithMany(x => x.ProviderAccounts)
@@ -99,10 +94,8 @@ public class AppDbContext : IdentityUserContext<User, int>
         m.Entity<Book>(entity =>
         {
             entity.Property(x => x.Price).HasPrecision(10, 3);
-            entity.Property(x => x.Status).HasConversion<string>();
-
-            
             entity.Property(x => x.TotalFaceValue).HasPrecision(10, 3);
+            entity.Property(x => x.Status).HasConversion<string>();
 
             entity.HasOne(x => x.City)
                 .WithMany()
@@ -111,14 +104,9 @@ public class AppDbContext : IdentityUserContext<User, int>
 
             entity.ToTable(table =>
             {
-                table.HasCheckConstraint(
-                    "book_price_nonnegative", "\"Price\" >= 0");
-
-                table.HasCheckConstraint(
-                    "book_validity_positive", "\"ValidityDays\" > 0");
-
-                table.HasCheckConstraint(
-                    "book_sale_dates", "\"SaleEndAt\" >= \"SaleStartAt\"");
+                table.HasCheckConstraint("book_price_nonnegative", "\"Price\" >= 0");
+                table.HasCheckConstraint("book_validity_positive", "\"ValidityDays\" > 0");
+                table.HasCheckConstraint("book_sale_dates", "\"SaleEndAt\" >= \"SaleStartAt\"");
             });
         });
 
@@ -139,11 +127,8 @@ public class AppDbContext : IdentityUserContext<User, int>
 
             entity.ToTable(table =>
             {
-                table.HasCheckConstraint(
-                    "voucher_usage_positive", "\"UsageLimit\" >= 1");
-
-                table.HasCheckConstraint(
-                    "voucher_quota_nonnegative", "\"ProviderQuota\" >= 0");
+                table.HasCheckConstraint("voucher_usage_positive", "\"UsageLimit\" >= 1");
+                table.HasCheckConstraint("voucher_quota_nonnegative", "\"ProviderQuota\" >= 0");
             });
         });
 
@@ -193,8 +178,6 @@ public class AppDbContext : IdentityUserContext<User, int>
         {
             entity.Property(x => x.Status).HasConversion<string>();
             entity.Property(x => x.FaceValueSnapshot).HasPrecision(10, 3);
-
-            
             entity.Property(x => x.DiscountTypeSnapshot).HasConversion<string>();
             entity.Property(x => x.DiscountValueSnapshot).HasPrecision(10, 3);
 
@@ -209,8 +192,6 @@ public class AppDbContext : IdentityUserContext<User, int>
         {
             entity.Property(x => x.FaceValueSnapshot).HasPrecision(10, 3);
             entity.Property(x => x.BillAmount).HasPrecision(10, 3);
-
-            
             entity.Property(x => x.Status).HasConversion<string>();
 
             entity.HasOne(x => x.CustomerVoucher)
@@ -259,9 +240,7 @@ public class AppDbContext : IdentityUserContext<User, int>
         m.Entity<PromoCodeBook>(entity =>
         {
             entity.HasKey(x => x.Id);
-
-            entity.HasIndex(x => new { x.PromoCodeId, x.BookId })
-                .IsUnique();
+            entity.HasIndex(x => new { x.PromoCodeId, x.BookId }).IsUnique();
 
             entity.HasOne(x => x.PromoCode)
                 .WithMany(x => x.Books)
@@ -277,8 +256,7 @@ public class AppDbContext : IdentityUserContext<User, int>
 
         m.Entity<WhatsAppMessage>(entity =>
         {
-            entity.Property(x => x.DeliveryStatus)
-                .HasConversion<string>();
+            entity.Property(x => x.DeliveryStatus).HasConversion<string>();
 
             entity.HasOne(x => x.Book)
                 .WithMany()
@@ -293,8 +271,7 @@ public class AppDbContext : IdentityUserContext<User, int>
 
         m.Entity<Notification>(entity =>
         {
-            entity.Property(x => x.Status)
-                .HasConversion<string>();
+            entity.Property(x => x.Status).HasConversion<string>();
 
             entity.HasOne(x => x.User)
                 .WithMany()
@@ -315,14 +292,12 @@ public class AppDbContext : IdentityUserContext<User, int>
         {
             entity.Property(x => x.Action).HasMaxLength(60);
             entity.Property(x => x.EntityType).HasMaxLength(60);
-
-            
             entity.Property(x => x.ActorType).HasConversion<string>();
 
             entity.HasOne(x => x.Admin)
-              .WithMany(x => x.ActivityLogs)
-              .HasForeignKey(x => x.AdminId)
-              .OnDelete(DeleteBehavior.Restrict);
+                  .WithMany()
+                  .HasForeignKey(x => x.AdminId)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

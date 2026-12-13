@@ -1,25 +1,29 @@
-using System.Text;
-using System.Threading.RateLimiting;
 using CouponBook.Business.Auth;
+using CouponBook.Business.Catalog;
+using CouponBook.Business.Redemptions;
+using CouponBook.Business.Sales;
 using CouponBook.Data;
 using CouponBook.Data.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using System.Text;
 using System.Text.Json.Serialization;
-using CouponBook.Business.Catalog;
-using CouponBook.Business.Sales;
-using CouponBook.Business.Redemptions;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter())); builder.Services.AddOpenApi();
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter())); 
+builder.Services.AddOpenApi();
 
 // قاعدة البيانات
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddScoped<IWhatsAppSender, WhatsAppSender>();
 
 // Identity is used as the user store; customer login is mobile + WhatsApp OTP.
 builder.Services.AddIdentityCore<User>(options =>
@@ -105,6 +109,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+
 
 app.Run();
 public partial class Program { }

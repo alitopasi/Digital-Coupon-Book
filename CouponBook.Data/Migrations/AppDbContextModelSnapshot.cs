@@ -119,6 +119,9 @@ namespace CouponBook.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AdminId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Body")
                         .IsRequired()
                         .HasColumnType("text");
@@ -148,6 +151,8 @@ namespace CouponBook.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AdminId");
+
                     b.ToTable("AppContents");
                 });
 
@@ -158,6 +163,9 @@ namespace CouponBook.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AdminId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("CityId")
                         .HasColumnType("integer");
@@ -204,6 +212,8 @@ namespace CouponBook.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AdminId");
+
                     b.HasIndex("CityId");
 
                     b.ToTable("Books", t =>
@@ -224,6 +234,9 @@ namespace CouponBook.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AdminId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Icon")
                         .IsRequired()
                         .HasColumnType("text");
@@ -243,6 +256,8 @@ namespace CouponBook.Data.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
 
                     b.ToTable("Categories");
                 });
@@ -647,6 +662,9 @@ namespace CouponBook.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AdminId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasColumnType("text");
@@ -675,6 +693,8 @@ namespace CouponBook.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
 
                     b.HasIndex("Code")
                         .IsUnique();
@@ -714,6 +734,9 @@ namespace CouponBook.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AdminId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("CategoryId")
                         .HasColumnType("integer");
 
@@ -746,6 +769,8 @@ namespace CouponBook.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AdminId");
+
                     b.HasIndex("CategoryId");
 
                     b.ToTable("Providers");
@@ -766,9 +791,8 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
@@ -777,8 +801,7 @@ namespace CouponBook.Data.Migrations
 
                     b.HasIndex("ProviderId");
 
-                    b.HasIndex("UserId")
-                        .IsUnique();
+                    b.HasIndex("UserId", "ProviderId");
 
                     b.ToTable("ProviderUsers");
                 });
@@ -992,6 +1015,9 @@ namespace CouponBook.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AdminId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("BookId")
                         .HasColumnType("integer");
 
@@ -1032,6 +1058,8 @@ namespace CouponBook.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
 
                     b.HasIndex("BookId");
 
@@ -1161,15 +1189,26 @@ namespace CouponBook.Data.Migrations
             modelBuilder.Entity("CouponBook.Data.Entities.ActivityLog", b =>
                 {
                     b.HasOne("CouponBook.Data.Entities.Admin", "Admin")
-                        .WithMany("ActivityLogs")
+                        .WithMany()
                         .HasForeignKey("AdminId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Admin");
                 });
 
+            modelBuilder.Entity("CouponBook.Data.Entities.AppContent", b =>
+                {
+                    b.HasOne("CouponBook.Data.Entities.Admin", null)
+                        .WithMany("AppContents")
+                        .HasForeignKey("AdminId");
+                });
+
             modelBuilder.Entity("CouponBook.Data.Entities.Book", b =>
                 {
+                    b.HasOne("CouponBook.Data.Entities.Admin", null)
+                        .WithMany("Books")
+                        .HasForeignKey("AdminId");
+
                     b.HasOne("CouponBook.Data.Entities.City", "City")
                         .WithMany()
                         .HasForeignKey("CityId")
@@ -1177,6 +1216,13 @@ namespace CouponBook.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("City");
+                });
+
+            modelBuilder.Entity("CouponBook.Data.Entities.Category", b =>
+                {
+                    b.HasOne("CouponBook.Data.Entities.Admin", null)
+                        .WithMany("Categories")
+                        .HasForeignKey("AdminId");
                 });
 
             modelBuilder.Entity("CouponBook.Data.Entities.CustomerVoucher", b =>
@@ -1288,6 +1334,13 @@ namespace CouponBook.Data.Migrations
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("CouponBook.Data.Entities.PromoCode", b =>
+                {
+                    b.HasOne("CouponBook.Data.Entities.Admin", null)
+                        .WithMany("PromoCodes")
+                        .HasForeignKey("AdminId");
+                });
+
             modelBuilder.Entity("CouponBook.Data.Entities.PromoCodeBook", b =>
                 {
                     b.HasOne("CouponBook.Data.Entities.Book", "Book")
@@ -1309,6 +1362,10 @@ namespace CouponBook.Data.Migrations
 
             modelBuilder.Entity("CouponBook.Data.Entities.Provider", b =>
                 {
+                    b.HasOne("CouponBook.Data.Entities.Admin", null)
+                        .WithMany("Providers")
+                        .HasForeignKey("AdminId");
+
                     b.HasOne("CouponBook.Data.Entities.Category", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId")
@@ -1398,6 +1455,10 @@ namespace CouponBook.Data.Migrations
 
             modelBuilder.Entity("CouponBook.Data.Entities.Voucher", b =>
                 {
+                    b.HasOne("CouponBook.Data.Entities.Admin", null)
+                        .WithMany("Vouchers")
+                        .HasForeignKey("AdminId");
+
                     b.HasOne("CouponBook.Data.Entities.Book", "Book")
                         .WithMany("Vouchers")
                         .HasForeignKey("BookId")
@@ -1467,7 +1528,17 @@ namespace CouponBook.Data.Migrations
 
             modelBuilder.Entity("CouponBook.Data.Entities.Admin", b =>
                 {
-                    b.Navigation("ActivityLogs");
+                    b.Navigation("AppContents");
+
+                    b.Navigation("Books");
+
+                    b.Navigation("Categories");
+
+                    b.Navigation("PromoCodes");
+
+                    b.Navigation("Providers");
+
+                    b.Navigation("Vouchers");
                 });
 
             modelBuilder.Entity("CouponBook.Data.Entities.Book", b =>

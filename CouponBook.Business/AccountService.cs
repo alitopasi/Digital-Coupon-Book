@@ -17,7 +17,7 @@ public record UserProfile(
     bool IsProvider,
     bool IsAdmin);
 
-public record OtpRequested(string Status, string? DevelopmentCode);
+public record OtpRequested(string Status);
 
 public record SavingsSummary(
     decimal TotalSaved,
@@ -98,7 +98,7 @@ public class AccountService : IAccountService
         if (!sendResult.Sent)
             return ServiceResult<OtpRequested>.Fail("whatsapp_send_failed");
 
-        return ServiceResult<OtpRequested>.Ok(new("sent", code));
+        return ServiceResult<OtpRequested>.Ok(new("sent"));
     }
 
     public async Task<ServiceResult<LoginResult>> AdminLoginAsync(string email, string password)

@@ -11,8 +11,18 @@ public class Admin
     public string PasswordHash { get; set; } = "";
 
     public bool TwoFactorEnabled { get; set; } = true;
-    public ICollection<ActivityLog> ActivityLogs { get; set; }
-    = new List<ActivityLog>();
+
+    public ICollection<Voucher> Vouchers { get; set; } = new List<Voucher>();
+
+    public ICollection<Provider> Providers { get; set; } = new List<Provider>();
+
+    public ICollection<Category> Categories { get; set; } = new List<Category>();
+
+    public ICollection<Book> Books { get; set; } = new List<Book>();
+
+    public ICollection<PromoCode> PromoCodes { get; set; } = new List<PromoCode>();
+
+    public ICollection<AppContent> AppContents { get; set; } = new List<AppContent>();
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

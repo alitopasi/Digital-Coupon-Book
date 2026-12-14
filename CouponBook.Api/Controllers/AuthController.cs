@@ -1,7 +1,9 @@
 using CouponBook.Api.Dtos;
 using CouponBook.Business.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
 
 namespace CouponBook.Api.Controllers;
 
@@ -54,5 +56,32 @@ public class AuthController : ControllerBase
                 code = x.ErrorCode,
                 errors = x.Errors
             });
+    }
+    [HttpPost("admin/login")]
+    [AllowAnonymous]
+    public async Task<IActionResult> AdminLogin(AdminLoginRequest r)
+    {
+        var x=await _a.AdminLoginAsync(r.Email, r.Password);
+
+        return x.Succeeded
+            ? Ok(x.Value)
+            : Unauthorized(new
+            {
+                code= x.ErrorCode,
+                errors= x.Errors
+            });
+    }
+    [HttpGet("me/savings")]
+    [Authorize]
+    public async Task<IActionResult> MySavings()
+    {
+        var idClaim = User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!int.TryParse(idClaim, out var userId))
+            return Unauthorized();
+
+        var result = await _a.GetSavingsAsync(userId);
+        if (!result.Succeeded)
+            return BadRequest(new { code = result.ErrorCode, errors = result.Errors });
+        return Ok(result.Value);
     }
 }

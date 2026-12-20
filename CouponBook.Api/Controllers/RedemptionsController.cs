@@ -5,64 +5,81 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CouponBook.Api.Controllers;
 
-public record RedeemRequest(
-    string Code,
-    decimal? BillAmount = null,
-    string? QrToken = null
-);
+public record ScanVoucherRequest(string? Code = null, string? ManualCode = null, string? QrToken = null);
+public record ConfirmRedemptionRequest(string? Code = null, string? QrToken = null, decimal? BillAmount = null);
 
 [ApiController]
-[Route("api/provider/redemptions")]
-[Authorize(Roles = "Provider")]
+[Authorize]
 public class RedemptionsController : ControllerBase
 {
-    private readonly IRedemptionService _r;
+    private readonly IRedemptionService _redemptionService;
 
-    public RedemptionsController(IRedemptionService r) => _r = r;
-
-    private int? TryGetCurrentUserId()
+    public RedemptionsController(IRedemptionService redemptionService)
     {
-        var raw = User.FindFirstValue("sub")
-                  ?? User.FindFirstValue(ClaimTypes.NameIdentifier)
+        _redemptionService = redemptionService;
+    }
+
+    private int? GetCurrentUserId()
+    {
+        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                  ?? User.FindFirstValue("sub")
                   ?? User.FindFirstValue("userId");
 
-        return int.TryParse(raw, out var userId) && userId > 0 ? userId : null;
+        return int.TryParse(raw, out var id) && id > 0 ? id : null;
     }
 
-    [HttpGet("validate/{code}")]
-    public async Task<IActionResult> Validate([FromRoute] string code, [FromQuery] string? qrToken = null)
+    [HttpGet("api/customer/vouchers/{id:int}/qr")]
+    public async Task<IActionResult> GetQr([FromRoute] int id, CancellationToken ct)
     {
-        var userId = TryGetCurrentUserId();
-        if (userId is null)
-            return Unauthorized(new { message = "Invalid or missing user identifier in token." });
+        var userId = GetCurrentUserId();
+        if (userId is null) return Unauthorized();
 
-        if (string.IsNullOrWhiteSpace(code) && string.IsNullOrWhiteSpace(qrToken))
-            return BadRequest(new { message = "Voucher code or QR token is required." });
+        var result = await _redemptionService.GenerateQrAsync(id, userId.Value, ct);
+        if (!result.Succeeded)
+        {
+            return result.ErrorCode == "voucher_not_found"
+                ? NotFound(new { message = result.ErrorCode })
+                : BadRequest(new { message = result.ErrorCode });
+        }
 
-        var x = await _r.ValidateAsync(userId.Value, code?.Trim() ?? string.Empty);
-
-        return x.Succeeded
-            ? Ok(x.Value)
-            : BadRequest(new { code = x.ErrorCode });
+        return Ok(result.Value);
     }
 
-    [HttpPost("confirm")]
-    public async Task<IActionResult> Confirm([FromBody] RedeemRequest request)
+    [HttpPost("api/provider/redemptions/scan")]
+    [HttpPost("api/provider/redemptions/preview")]
+    public async Task<IActionResult> Scan([FromBody] ScanVoucherRequest request, CancellationToken ct)
     {
-        var userId = TryGetCurrentUserId();
-        if (userId is null)
-            return Unauthorized(new { message = "Invalid or missing user identifier in token." });
+        var userId = GetCurrentUserId();
+        if (userId is null) return Unauthorized();
 
-        if (request is null || (string.IsNullOrWhiteSpace(request.Code) && string.IsNullOrWhiteSpace(request.QrToken)))
-            return BadRequest(new { message = "Voucher code or QR token is required." });
+        if (request is null)
+            return BadRequest(new { message = InvalidCodeMessageOrDefault() });
+
+        var effectiveCode = !string.IsNullOrWhiteSpace(request.Code) ? request.Code : request.ManualCode;
+        var result = await _redemptionService.ValidateWithQrAsync(userId.Value, effectiveCode, request.QrToken, ct);
+
+        return result.Succeeded
+            ? Ok(result.Value)
+            : BadRequest(new { message = result.ErrorCode });
+    }
+
+    [HttpPost("api/provider/redemptions/confirm")]
+    public async Task<IActionResult> Confirm([FromBody] ConfirmRedemptionRequest request, CancellationToken ct)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null) return Unauthorized();
+
+        if (request is null)
+            return BadRequest(new { message = "Request body is required." });
 
         if (request.BillAmount is < 0)
-            return BadRequest(new { message = "Bill amount cannot be negative." });
+            return BadRequest(new { message = "invalid_bill_amount" });
 
-        var x = await _r.ConfirmAsync(userId.Value, request.Code?.Trim() ?? string.Empty, request.BillAmount);
-
-        return x.Succeeded
-            ? Ok(x.Value)
-            : BadRequest(new { code = x.ErrorCode });
+        var result = await _redemptionService.ConfirmWithQrAsync(userId.Value, request.Code, request.QrToken, request.BillAmount, ct);
+        return result.Succeeded
+            ? Ok(result.Value)
+            : BadRequest(new { message = result.ErrorCode });
     }
+
+    private static string InvalidCodeMessageOrDefault() => "Invalid code";
 }

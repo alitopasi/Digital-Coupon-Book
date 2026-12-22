@@ -283,16 +283,26 @@ public class ReportsService : IReportsService
     }
 
     public async Task<ServiceResult<List<CustomerReportRowDto>>> GetCustomersReportAsync(
-        string? period = "all", DateTime? fromUtc = null, DateTime? toUtc = null, CancellationToken ct = default)
+    string? period = "all",
+    DateTime? fromUtc = null,
+    DateTime? toUtc = null,
+    CancellationToken ct = default)
     {
         var query = _db.Users
             .AsNoTracking()
             .Where(u => u.IsCustomer);
 
-        if (!string.Equals((period ?? "all").Trim(), "all", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(
+            (period ?? "all").Trim(),
+            "all",
+            StringComparison.OrdinalIgnoreCase))
         {
-            var (startUtc, endUtc) = ResolveDateRange(period, fromUtc, toUtc, DateTime.UtcNow);
-            query = query.Where(u => u.CreatedAt >= startUtc && u.CreatedAt <= endUtc);
+            var (startUtc, endUtc) = ResolveDateRange(
+                period, fromUtc, toUtc, DateTime.UtcNow);
+
+            query = query.Where(u =>
+                u.CreatedAt >= startUtc &&
+                u.CreatedAt <= endUtc);
         }
 
         var customers = await query
@@ -303,12 +313,13 @@ public class ReportsService : IReportsService
                 u.FullName,
                 Phone = u.PhoneNumber ?? string.Empty,
                 Status = u.Status.ToString(),
-                u.CreatedAt,
-                u.TotalSavings
+                u.CreatedAt
             })
             .ToListAsync(ct);
 
-        var customerIds = customers.Select(c => c.Id).ToHashSet();
+        var customerIds = customers
+            .Select(c => c.Id)
+            .ToHashSet();
 
         var bookCountsByOwner = await _db.PurchasedBooks
             .AsNoTracking()
@@ -316,7 +327,11 @@ public class ReportsService : IReportsService
                          && customerIds.Contains(pb.OwnerUserId.Value)
                          && pb.Status != PurchasedBookStatus.Refunded)
             .GroupBy(pb => pb.OwnerUserId!.Value)
-            .Select(g => new { OwnerId = g.Key, Count = g.Count() })
+            .Select(g => new
+            {
+                OwnerId = g.Key,
+                Count = g.Count()
+            })
             .ToDictionaryAsync(x => x.OwnerId, x => x.Count, ct);
 
         var redemptionsByOwner = await _db.Redemptions
@@ -328,21 +343,33 @@ public class ReportsService : IReportsService
                         && r.CustomerVoucher != null
                         && r.CustomerVoucher.PurchasedBook != null
                         && r.CustomerVoucher.PurchasedBook.OwnerUserId.HasValue
-                        && customerIds.Contains(r.CustomerVoucher.PurchasedBook.OwnerUserId.Value))
+                        && customerIds.Contains(
+                            r.CustomerVoucher.PurchasedBook.OwnerUserId.Value))
             .GroupBy(r => r.CustomerVoucher!.PurchasedBook!.OwnerUserId!.Value)
-            .Select(g => new { OwnerId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.OwnerId, x => x.Count, ct);
+            .Select(g => new
+            {
+                OwnerId = g.Key,
+                Count = g.Count(),
+                TotalSavings = g.Sum(r => r.FaceValueSnapshot)
+            })
+            .ToDictionaryAsync(x => x.OwnerId, x => x, ct);
 
         var rows = customers
-            .Select(c => new CustomerReportRowDto(
-                c.Id,
-                c.FullName,
-                c.Phone,
-                c.Status,
-                c.CreatedAt,
-                c.TotalSavings,
-                bookCountsByOwner.TryGetValue(c.Id, out var bCount) ? bCount : 0,
-                redemptionsByOwner.TryGetValue(c.Id, out var rCount) ? rCount : 0))
+            .Select(c =>
+            {
+                redemptionsByOwner.TryGetValue(c.Id, out var redemption);
+
+                return new CustomerReportRowDto(
+                    c.Id,
+                    c.FullName,
+                    c.Phone,
+                    c.Status,
+                    c.CreatedAt,
+                    redemption?.TotalSavings ?? 0m,
+                    bookCountsByOwner.TryGetValue(c.Id, out var bCount)
+                        ? bCount : 0,
+                    redemption?.Count ?? 0);
+            })
             .ToList();
 
         return ServiceResult<List<CustomerReportRowDto>>.Ok(rows);

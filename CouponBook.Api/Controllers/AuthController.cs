@@ -37,10 +37,7 @@ public class AuthController : ControllerBase
 
         return Ok(new
         {
-            status = x.Value!.Status,
-            developmentCode = _env.IsDevelopment()
-                ? x.Value.DevelopmentCode
-                : null
+            status = x.Value!.Status
         });
     }
 

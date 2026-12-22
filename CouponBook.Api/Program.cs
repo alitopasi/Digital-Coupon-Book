@@ -1,6 +1,8 @@
 using CouponBook.Business.Auth;
 using CouponBook.Business.Catalog;
+using CouponBook.Business.Dashboard;
 using CouponBook.Business.Redemptions;
+using CouponBook.Business.Reports;
 using CouponBook.Business.Sales;
 using CouponBook.Data;
 using CouponBook.Data.Entities;
@@ -23,7 +25,16 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-builder.Services.AddScoped<IWhatsAppSender, WhatsAppSender>();
+builder.Services.AddScoped<IQrTokenService, QrTokenService>();
+builder.Services.AddScoped<IRedemptionService, RedemptionService>();
+
+builder.Services.AddScoped<IReportsService, ReportsService>();
+
+
+builder.Services.AddScoped<IProviderDashboardService, ProviderDashboardService>();
+builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+
+builder.Services.AddScoped<IQrTokenService, QrTokenService>();
 
 // Identity is used as the user store; customer login is mobile + WhatsApp OTP.
 builder.Services.AddIdentityCore<User>(options =>
@@ -94,6 +105,7 @@ builder.Services.AddSingleton<MockPaymentProvider>();
 builder.Services.AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<MockPaymentProvider>());
 builder.Services.AddScoped<IPurchaseService, PurchaseService>();
 builder.Services.AddScoped<IRedemptionService, RedemptionService>();
+builder.Services.AddScoped<IWhatsAppSender, WhatsAppSender>();
 
 var app = builder.Build();
 

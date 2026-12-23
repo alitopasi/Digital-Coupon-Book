@@ -38,9 +38,16 @@ public class AdminEmployeesController : ControllerBase
             return Forbid();
         }
 
-        var provider = await _db.Providers
+        await using var transaction =
+             await _db.Database.BeginTransactionAsync(cancellationToken);
+
+        var providers = await _db.Providers
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Providers\" WHERE \"Id\" = {providerId} FOR UPDATE")
             .AsNoTracking()
-            .SingleOrDefaultAsync(x => x.Id == providerId, cancellationToken);
+            .ToListAsync(cancellationToken);
+
+        var provider = providers.SingleOrDefault();
 
         if (provider is null)
         {
@@ -52,8 +59,6 @@ public class AdminEmployeesController : ControllerBase
             return Conflict(new { code = "provider_inactive" });
         }
 
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(cancellationToken);
 
         // Serialize assignment requests for the same account.
         var users = await _db.Users
@@ -79,6 +84,20 @@ public class AdminEmployeesController : ControllerBase
         if (assignment is not null && assignment.ProviderId != provider.Id)
         {
             return Conflict(new { code = "employee_already_assigned" });
+        }
+
+        var managerExists = await _db.ProviderUsers.AnyAsync(
+            x => x.ProviderId == provider.Id
+             && x.UserId != user.Id
+             && x.Status == AccountStatus.Active,
+             cancellationToken);
+
+        if (managerExists)
+        {
+            return Conflict(new
+            {
+                code = "provider_already_has_manager"
+            });
         }
 
         if (assignment is null)

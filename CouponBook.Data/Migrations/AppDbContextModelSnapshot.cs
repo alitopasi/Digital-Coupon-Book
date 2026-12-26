@@ -17,7 +17,7 @@ namespace CouponBook.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -799,9 +799,12 @@ namespace CouponBook.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProviderId");
+                    b.HasIndex("ProviderId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Active'");
 
-                    b.HasIndex("UserId", "ProviderId");
+                    b.HasIndex("UserId")
+                        .IsUnique();
 
                     b.ToTable("ProviderUsers");
                 });

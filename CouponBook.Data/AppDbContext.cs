@@ -78,7 +78,13 @@ public class AppDbContext : IdentityUserContext<User, int>
         m.Entity<ProviderUser>(entity =>
         {
             entity.Property(x => x.Status).HasConversion<string>();
-            entity.HasIndex(x => new { x.UserId, x.ProviderId });
+
+            entity.HasIndex(x => x.UserId)
+                .IsUnique();
+
+            entity.HasIndex(x => x.ProviderId)
+                .IsUnique()
+                .HasFilter("\"Status\" = 'Active'");
 
             entity.HasOne(x => x.User)
                 .WithMany(x => x.ProviderAccounts)

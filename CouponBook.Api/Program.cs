@@ -30,8 +30,6 @@ builder.Services.AddScoped<IRedemptionService, RedemptionService>();
 
 builder.Services.AddScoped<IReportsService, ReportsService>();
 
-
-builder.Services.AddScoped<IProviderDashboardService, ProviderDashboardService>();
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 
 builder.Services.AddScoped<IQrTokenService, QrTokenService>();

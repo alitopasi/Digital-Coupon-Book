@@ -12,7 +12,8 @@ public class ProviderDashboardController : ControllerBase
 {
     private readonly IProviderDashboardService _dashboardService;
 
-    public ProviderDashboardController(IProviderDashboardService dashboardService)
+    public ProviderDashboardController(
+        IProviderDashboardService dashboardService)
     {
         _dashboardService = dashboardService;
     }
@@ -35,6 +36,7 @@ public class ProviderDashboardController : ControllerBase
         CancellationToken ct = default)
     {
         var currentUserId = GetCurrentUserId();
+
         if (currentUserId is null)
             return Unauthorized();
 
@@ -47,7 +49,9 @@ public class ProviderDashboardController : ControllerBase
             ct);
 
         if (!result.Succeeded)
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = result.ErrorCode });
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = result.ErrorCode });
 
         return Ok(result.Value);
     }
@@ -60,6 +64,7 @@ public class ProviderDashboardController : ControllerBase
         CancellationToken ct = default)
     {
         var currentUserId = GetCurrentUserId();
+
         if (currentUserId is null)
             return Unauthorized();
 
@@ -71,7 +76,9 @@ public class ProviderDashboardController : ControllerBase
             ct);
 
         if (!result.Succeeded)
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = result.ErrorCode });
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = result.ErrorCode });
 
         return Ok(result.Value);
     }
@@ -84,19 +91,26 @@ public class ProviderDashboardController : ControllerBase
         CancellationToken ct = default)
     {
         var currentUserId = GetCurrentUserId();
+
         if (currentUserId is null)
             return Unauthorized();
 
-        var result = await _dashboardService.GetMonthlySummaryPrintableAsync(
-            currentUserId.Value,
-            year,
-            month,
-            providerUserId,
-            ct);
+        var result =
+            await _dashboardService.GetMonthlySummaryPrintableAsync(
+                currentUserId.Value,
+                year,
+                month,
+                providerUserId,
+                ct);
 
         if (!result.Succeeded || result.Value is null)
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = result.ErrorCode });
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = result.ErrorCode });
 
-        return File(result.Value.ContentBytes, result.Value.ContentType, result.Value.FileName);
+        return File(
+            result.Value.ContentBytes,
+            result.Value.ContentType,
+            result.Value.FileName);
     }
 }

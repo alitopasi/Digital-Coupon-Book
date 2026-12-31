@@ -30,7 +30,7 @@ public record CreateBookVoucherRequest(
 
 [ApiController]
 [Route("api/admin/books")]
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = "ActiveAdmin")]
 public class AdminBooksController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -45,10 +45,7 @@ public class AdminBooksController : ControllerBase
         CreateBookRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-        {
-            return Forbid();
-        }
+        
 
         if (!IsPositiveAmount(request.Price))
         {
@@ -95,10 +92,7 @@ public class AdminBooksController : ControllerBase
         CreateBookVoucherRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-        {
-            return Forbid();
-        }
+       
 
         if (!IsPositiveAmount(request.FaceValue))
         {
@@ -178,10 +172,7 @@ public class AdminBooksController : ControllerBase
         int bookId,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-        {
-            return Forbid();
-        }
+       
 
         await using var transaction =
             await _db.Database.BeginTransactionAsync(cancellationToken);
@@ -236,17 +227,7 @@ public class AdminBooksController : ControllerBase
         return books.SingleOrDefault();
     }
 
-    private Task<bool> IsActiveAdminAsync(CancellationToken cancellationToken)
-    {
-        if (!int.TryParse(User.FindFirst("sub")?.Value, out var adminId))
-        {
-            return Task.FromResult(false);
-        }
-
-        return _db.Users.AnyAsync(
-            user => user.Id == adminId && user.IsAdmin && user.Status == UserStatus.Active,
-            cancellationToken);
-    }
+    
 
     private static bool IsPositiveAmount(decimal value) =>
         value > 0 &&

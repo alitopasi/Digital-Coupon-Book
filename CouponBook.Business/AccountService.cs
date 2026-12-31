@@ -66,6 +66,8 @@ public class AccountService : IAccountService
     {
         mobile = NormalizeMobile(mobile);
 
+        
+
         var recent = await _db.OtpCodes.CountAsync(
             x => x.MobileNumber == mobile && x.CreatedAt > DateTime.UtcNow.AddMinutes(-10));
 
@@ -81,7 +83,7 @@ public class AccountService : IAccountService
             ExpiresAt = DateTime.UtcNow.AddMinutes(5)
         });
 
-        var sendResult = await _whatsappSender.SendOtpAsync(mobile, code);
+            var sendResult = await _whatsappSender.SendOtpAsync(mobile, code);
 
         _db.ActivityLogs.Add(new ActivityLog
         {
@@ -101,32 +103,103 @@ public class AccountService : IAccountService
         return ServiceResult<OtpRequested>.Ok(new("sent"));
     }
 
-    public async Task<ServiceResult<LoginResult>> AdminLoginAsync(string email, string password)
+    public async Task<ServiceResult<LoginResult>> AdminLoginAsync(
+    string email,
+    string password)
     {
-        var normalizedEmail = email.Trim();
-        var user = await _users.FindByEmailAsync(normalizedEmail);
+        // Normalize email
+        var normalizedEmail = email.Trim().ToLowerInvariant();
 
-        if (user == null || !user.IsAdmin)
-            return ServiceResult<LoginResult>.Fail("invalid_credentials");
+        // Find admin in Admins table
+        var admins = await _db.Admins
+            .Where(a =>
+                a.Email != null &&
+                a.Email.ToLower() == normalizedEmail)
+            .Take(2)
+            .ToListAsync();
 
-        if (user.Status == UserStatus.Blocked)
-            return ServiceResult<LoginResult>.Fail("blocked");
+        var admin = admins.Count == 1
+            ? admins[0]
+            : null;
 
-        var validPassword = await _users.CheckPasswordAsync(user, password);
-        if (!validPassword)
-            return ServiceResult<LoginResult>.Fail("invalid_credentials");
-
-        var isProvider = await _db.ProviderUsers
-            .AnyAsync(x => x.UserId == user.Id && x.Status == AccountStatus.Active);
-
-        var token = _tokens.CreateAccessToken(user, isProvider);
-
-        return ServiceResult<LoginResult>.Ok(new LoginResult
+        // Check if admin exists
+        if (admin == null)
         {
-            AccessToken = token.Value,
-            ExpiresIn = token.ExpiresInSeconds,
-            User = Profile(user, isProvider)
-        });
+            return ServiceResult<LoginResult>
+                .Fail("invalid_credentials");
+        }
+
+        // Check account status
+        if (!admin.IsActive)
+        {
+            return ServiceResult<LoginResult>
+                .Fail("account_disabled");
+        }
+
+        // Check first login activation
+        if (!AdminActivation.IsComplete(admin))
+        {
+            return ServiceResult<LoginResult>
+                .Fail("admin_first_login_required");
+        }
+
+        // Check password hash
+        if (string.IsNullOrWhiteSpace(admin.PasswordHash))
+        {
+            return ServiceResult<LoginResult>
+                .Fail("invalid_credentials");
+        }
+
+        // Verify password
+        var passwordHasher = new PasswordHasher<Admin>();
+
+        var verificationResult =
+            passwordHasher.VerifyHashedPassword(
+                admin,
+                admin.PasswordHash,
+                password);
+
+        if (verificationResult ==
+            PasswordVerificationResult.Failed)
+        {
+            return ServiceResult<LoginResult>
+                .Fail("invalid_credentials");
+        }
+
+        // Update password hash if required
+        if (verificationResult ==
+            PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            admin.PasswordHash =
+                passwordHasher.HashPassword(
+                    admin,
+                    password);
+
+            await _db.SaveChangesAsync();
+        }
+
+        // Generate Admin JWT
+        var token = _tokens.CreateAdminAccessToken(admin);
+
+        return ServiceResult<LoginResult>.Ok(
+            new LoginResult
+            {
+                AccessToken = token.Value,
+
+                TokenType = "Bearer",
+
+                ExpiresIn = token.ExpiresInSeconds,
+
+                User = new UserProfile(
+                    admin.Id,
+                    admin.Name,
+                    admin.PhoneNumber ?? "",
+                    admin.Email,
+                    "ar",
+                    false,
+                    false,
+                    true)
+            });
     }
 
     private async Task ClaimPendingGifts(User u)
@@ -249,6 +322,8 @@ public class AccountService : IAccountService
     {
         mobile = NormalizeMobile(mobile);
         var cleanCode = code.Trim();
+
+        
 
         var otp = await _db.OtpCodes
             .Where(x => x.MobileNumber == mobile && x.UsedAt == null)

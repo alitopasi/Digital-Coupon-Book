@@ -31,6 +31,9 @@ public class AppDbContext : IdentityUserContext<User, int>
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
     public DbSet<Admin> Admins => Set<Admin>();
+
+    public DbSet<AdminActivationToken> AdminActivationTokens
+    => Set<AdminActivationToken>();
     public DbSet<AppContent> AppContents => Set<AppContent>();
 
     protected override void OnModelCreating(ModelBuilder m)
@@ -66,8 +69,77 @@ public class AppDbContext : IdentityUserContext<User, int>
 
         m.Entity<Admin>(entity =>
         {
+            entity.ToTable("Admins");
+
             entity.HasKey(x => x.Id);
-            entity.HasIndex(x => x.Email).IsUnique();
+
+            entity.Property(x => x.Name)
+                .IsRequired()
+                .HasMaxLength(150);
+
+            entity.Property(x => x.PhoneNumber)
+                .HasMaxLength(30)
+                .IsRequired(false);
+
+            entity.HasIndex(x => x.PhoneNumber)
+                .IsUnique();
+
+            entity.Property(x => x.Email)
+                .HasMaxLength(150)
+                .IsRequired(false);
+
+            entity.HasIndex(x => x.Email)
+                .IsUnique();
+
+            entity.Property(x => x.PasswordHash)
+                .IsRequired(false);
+
+            entity.Property(x => x.PhoneNumberConfirmed)
+                .HasDefaultValue(false);
+
+            entity.Property(x => x.IsActivated)
+                .HasDefaultValue(false);
+
+            entity.Property(x => x.IsActive)
+                .HasDefaultValue(true);
+
+            entity.Property(x => x.TwoFactorEnabled)
+                .HasDefaultValue(true);
+
+            entity.Property(x => x.ActivatedAt)
+                .IsRequired(false);
+
+            entity.Property(x => x.CreatedAt)
+                .IsRequired();
+        });
+
+        m.Entity<AdminActivationToken>(entity =>
+        {
+            entity.ToTable("AdminActivationTokens");
+
+            entity.HasKey(x => x.Id);
+
+            entity.HasIndex(x => x.AdminId)
+                .IsUnique();
+
+            entity.Property(x => x.MobileNumber)
+                .IsRequired()
+                .HasMaxLength(30);
+
+            entity.Property(x => x.OtpAttempts)
+                .HasDefaultValue(0);
+
+            entity.Property(x => x.RequestCount)
+                .HasDefaultValue(0);
+
+            entity.Property(x => x.IsOtpVerified)
+                .HasDefaultValue(false);
+
+            entity.HasOne(x => x.Admin)
+                .WithOne()
+                .HasForeignKey<AdminActivationToken>(
+                    x => x.AdminId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         m.Entity<AppContent>(entity =>

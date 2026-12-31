@@ -8,3 +8,13 @@ public record MyCouponDto(int Id,string Code,string VoucherTitle,string Provider
 public record MyBookDto(int Id,string Title,PurchasedBookStatus Status,DateTime PurchasedAt,DateTime ExpiresAt,string? GiftFrom,List<MyCouponDto> Coupons);
 public record PaymentRef(string ProviderTxnId,decimal Amount);
 public record PurchaseRequestData(string? PromoCode,bool IsGift,string? RecipientMobile,string? GiftMessage,string PaymentMethod="card");
+public record PromoCodePreviewDto(
+    int BookId,
+    string BookTitle,
+    int? PromoCodeId,
+    string? PromoCode,
+    decimal OriginalPrice,
+    decimal DiscountAmount,
+    decimal FinalPrice,
+    string Currency
+);

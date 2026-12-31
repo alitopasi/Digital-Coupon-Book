@@ -8,7 +8,7 @@ namespace CouponBook.Api.Controllers;
 
 [ApiController]
 [Route("api/admin/employees")]
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = "ActiveAdmin")]
 public class AdminEmployeesController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -24,20 +24,6 @@ public class AdminEmployeesController : ControllerBase
     int providerId,
     CancellationToken cancellationToken)
     {
-        if (!int.TryParse(User.FindFirst("sub")?.Value, out var adminId))
-        {
-            return Forbid();
-        }
-
-        var isActiveAdmin = await _db.Users.AnyAsync(
-            user => user.Id == adminId && user.IsAdmin && user.Status == UserStatus.Active,
-            cancellationToken);
-
-        if (!isActiveAdmin)
-        {
-            return Forbid();
-        }
-
         var provider = await _db.Providers
             .AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == providerId, cancellationToken);

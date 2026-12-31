@@ -46,7 +46,7 @@ public record UpdateProviderRequest(
 
 [ApiController]
 [Route("api/admin/catalog")]
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = "ActiveAdmin")]
 public class AdminCatalogController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -61,8 +61,7 @@ public class AdminCatalogController : ControllerBase
     [HttpGet("cities")]
     public async Task<IActionResult> GetCities(CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
+        
 
         var cities = await _db.Cities
             .AsNoTracking()
@@ -78,8 +77,7 @@ public class AdminCatalogController : ControllerBase
         CreateCityRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
+       
 
         var city = new City
         {
@@ -100,8 +98,7 @@ public class AdminCatalogController : ControllerBase
         UpdateCityRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
+       
 
         var city = await _db.Cities.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (city is null)
@@ -121,8 +118,6 @@ public class AdminCatalogController : ControllerBase
     [HttpGet("categories")]
     public async Task<IActionResult> GetCategories(CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
 
         var categories = await _db.Categories
             .AsNoTracking()
@@ -138,8 +133,7 @@ public class AdminCatalogController : ControllerBase
         CreateCategoryRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
+        
 
         var category = new Category
         {
@@ -161,8 +155,7 @@ public class AdminCatalogController : ControllerBase
         UpdateCategoryRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
+        
 
         var category = await _db.Categories.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (category is null)
@@ -183,8 +176,7 @@ public class AdminCatalogController : ControllerBase
     [HttpGet("providers")]
     public async Task<IActionResult> GetProviders(CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
+        
 
         var providers = await _db.Providers
             .AsNoTracking()
@@ -211,8 +203,7 @@ public class AdminCatalogController : ControllerBase
         CreateProviderRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
+        
 
         var categoryExists = await _db.Categories.AnyAsync(
             x => x.Id == request.CategoryId && x.IsActive,
@@ -244,8 +235,7 @@ public class AdminCatalogController : ControllerBase
         UpdateProviderRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await IsActiveAdminAsync(cancellationToken))
-            return Forbid();
+        
 
         var provider = await _db.Providers.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (provider is null)
@@ -281,13 +271,5 @@ public class AdminCatalogController : ControllerBase
         });
     }
 
-    private Task<bool> IsActiveAdminAsync(CancellationToken cancellationToken)
-    {
-        if (!int.TryParse(User.FindFirst("sub")?.Value, out var adminId))
-            return Task.FromResult(false);
-
-        return _db.Users.AnyAsync(
-            user => user.Id == adminId && user.IsAdmin && user.Status == UserStatus.Active,
-            cancellationToken);
-    }
+   
 }

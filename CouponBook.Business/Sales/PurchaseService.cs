@@ -14,6 +14,11 @@ public interface IPurchaseService
     Task<OrderDto?> GetOrderAsync(int userId, int orderId);
     Task<List<MyBookDto>> GetMyBooksAsync(int userId);
     Task<PaymentRef?> GetOwnPaymentAsync(int userId, int paymentId);
+    Task<ServiceResult<PromoCodePreviewDto>> ValidatePromoCodeAsync(
+    int userId,
+    int bookId,
+    string promoCode,
+    CancellationToken cancellationToken = default);
 }
 
 public class PurchaseService : IPurchaseService
@@ -29,97 +34,341 @@ public class PurchaseService : IPurchaseService
 
     private readonly AppDbContext _db;
     private readonly IPaymentProvider _provider;
-
     public PurchaseService(AppDbContext db, IPaymentProvider provider)
     {
         _db = db;
         _provider = provider;
     }
 
-    public async Task<ServiceResult<PurchaseStarted>> StartPurchaseAsync(
+    private async Task LockPromoCodeAsync(
+        string promoCode,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedCode = promoCode
+            .Trim()
+            .ToUpperInvariant();
+
+        await _db.PromoCodes
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"PromoCodes\" WHERE UPPER(\"Code\") = {normalizedCode} FOR UPDATE")
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+    }
+    private async Task<string?> CheckPromoUsageAsync(PromoCode promo,int userId,int? excludedOrderId = null,CancellationToken cancellationToken = default)
+    {
+        var reservationStart = DateTime.UtcNow
+    .AddMinutes(-PromoCodeSettings.ReservationMinutes);
+
+        var orders = _db.Orders
+            .AsNoTracking()
+            .Where(o =>
+                o.PromoCodeId == promo.Id &&
+                (
+                    o.Status == OrderStatus.Paid ||
+
+                    (o.Status == OrderStatus.Pending &&
+                     o.CreatedAt > reservationStart)
+                ));
+
+        // Exclude current order during payment confirmation
+        if (excludedOrderId.HasValue)
+        {
+            orders = orders.Where(
+                o => o.Id != excludedOrderId.Value);
+        }
+
+        // Check total usage limit
+        var totalUsed = await orders
+            .CountAsync(cancellationToken);
+
+        if (totalUsed >= promo.TotalUsageLimit)
+        {
+            return "promo_total_limit_reached";
+        }
+
+        // Check per-customer usage limit
+        var customerUsed = await orders
+            .CountAsync(
+                o => o.BuyerUserId == userId,
+                cancellationToken);
+
+        if (customerUsed >= promo.PerCustomerLimit)
+        {
+            return "promo_customer_limit_reached";
+        }
+
+        return null;
+    }
+
+    public async Task<ServiceResult<PromoCodePreviewDto>>
+        ValidatePromoCodeAsync(
+            int userId,
+            int bookId,
+            string promoCode,
+            CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(promoCode))
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("promo_code_required");
+        }
+
+        return await CalculatePriceAsync(
+            userId,
+            bookId,
+            promoCode,
+            cancellationToken);
+    }
+
+
+
+    private async Task<ServiceResult<PromoCodePreviewDto>>
+        CalculatePriceAsync(
+            int userId,
+            int bookId,
+            string? promoCode,
+            CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+
+        // Check book availability
+        var book = await _db.Books
+            .AsNoTracking()
+            .Include(b => b.Vouchers)
+            .FirstOrDefaultAsync(
+                b => b.Id == bookId &&
+                     b.Status == BookStatus.Published &&
+                     b.SaleStartAt <= now &&
+                     b.SaleEndAt >= now,
+                cancellationToken);
+
+        if (book == null || book.Vouchers.Count == 0)
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("book_unavailable");
+        }
+
+        // Check book quota
+        var sold = await _db.PurchasedBooks
+            .CountAsync(
+                x => x.BookId == bookId &&
+                     x.Status != PurchasedBookStatus.Refunded,
+                cancellationToken);
+
+        if (book.Vouchers.Any(v => sold >= v.ProviderQuota))
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("sold_out");
+        }
+
+        // Purchase without promo code
+        if (string.IsNullOrWhiteSpace(promoCode))
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Ok(new PromoCodePreviewDto(
+                    book.Id,
+                    book.Title,
+                    null,
+                    null,
+                    book.Price,
+                    0m,
+                    book.Price,
+                    book.Currency));
+        }
+
+        // Normalize promo code
+        var normalizedCode = promoCode
+            .Trim()
+            .ToUpperInvariant();
+
+        // Find promo code
+        var promo = await _db.PromoCodes
+            .AsNoTracking()
+            .Include(p => p.Books)
+            .FirstOrDefaultAsync(
+                p => p.Code.ToUpper() == normalizedCode,
+                cancellationToken);
+
+        // Check promo code existence
+        if (promo == null)
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("promo_not_found");
+        }
+
+        // Check promo code status
+        if (!promo.IsActive)
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("promo_inactive");
+        }
+
+        // Check start date
+        if (promo.ValidFrom > now)
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("promo_not_started");
+        }
+
+        // Check expiration date
+        if (promo.ValidTo < now)
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("promo_expired");
+        }
+
+        // Check book eligibility
+        if (promo.Books.Count > 0 &&
+            !promo.Books.Any(b => b.BookId == bookId))
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("promo_book_not_eligible");
+        }
+
+        // Check discount value
+        if (promo.DiscountValue <= 0 ||
+            !Enum.IsDefined(promo.DiscountType))
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("invalid_discount_value");
+        }
+
+        // Check promo code usage and active reservations
+        var usageError = await CheckPromoUsageAsync(
+            promo,
+            userId,
+            null,
+            cancellationToken);
+
+        if (usageError != null)
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail(usageError);
+        }
+
+        // Calculate discount
+        decimal discount;
+
+        if (promo.DiscountType ==
+            PromoDiscountType.Percentage)
+        {
+            discount = Math.Round(
+                book.Price * (promo.DiscountValue / 100m),
+                3);
+        }
+        else
+        {
+            discount = promo.DiscountValue;
+        }
+
+        // Check discount after rounding
+        if (discount <= 0)
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("invalid_discount_value");
+        }
+
+        // Calculate final price
+        var finalPrice = book.Price - discount;
+
+        // Prevent zero or negative price
+        if (finalPrice <= 0)
+        {
+            return ServiceResult<PromoCodePreviewDto>
+                .Fail("promo_zero_price");
+        }
+
+        // Return calculated price
+        return ServiceResult<PromoCodePreviewDto>
+            .Ok(new PromoCodePreviewDto(
+                book.Id,
+                book.Title,
+                promo.Id,
+                promo.Code,
+                book.Price,
+                discount,
+                finalPrice,
+                book.Currency));
+    }
+
+    public async Task<ServiceResult<PurchaseStarted>>
+    StartPurchaseAsync(
         int userId,
         int bookId,
         PurchaseRequestData? request = null)
     {
-        request ??= new PurchaseRequestData(null, false, null, null, "card");
-        var now = DateTime.UtcNow;
+        request ??= new PurchaseRequestData(
+            null,
+            false,
+            null,
+            null,
+            "card");
 
-        var book = await _db.Books
-            .Include(x => x.Vouchers)
-            .FirstOrDefaultAsync(b => b.Id == bookId &&
-                                     b.Status == BookStatus.Published &&
-                                     b.SaleStartAt <= now &&
-                                     b.SaleEndAt >= now);
+        // Start transaction before checking promo code
+        await using var tx =
+            await _db.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.ReadCommitted);
 
-        if (book is null || book.Vouchers.Count == 0)
-            return ServiceResult<PurchaseStarted>.Fail("book_unavailable");
-
-        var sold = await _db.PurchasedBooks
-            .CountAsync(x => x.BookId == bookId && x.Status != PurchasedBookStatus.Refunded);
-
-        if (book.Vouchers.Any(v => sold >= v.ProviderQuota))
-            return ServiceResult<PurchaseStarted>.Fail("sold_out");
-
-        string? recipientMobile = null;
-        if (request.IsGift)
-        {
-            if (string.IsNullOrWhiteSpace(request.RecipientMobile))
-                return ServiceResult<PurchaseStarted>.Fail("gift_mobile_required");
-
-            recipientMobile = AccountService.NormalizeMobile(request.RecipientMobile);
-        }
-
-        decimal discount = 0;
-        PromoCode? promo = null;
-
+        // Lock promo code before checking usage
         if (!string.IsNullOrWhiteSpace(request.PromoCode))
         {
-            var normalizedCode = request.PromoCode.Trim().ToUpperInvariant();
-
-            promo = await _db.PromoCodes
-                .Include(x => x.Books)
-                .FirstOrDefaultAsync(x => x.Code.ToUpper() == normalizedCode && x.IsActive);
-
-            if (promo is null ||
-                promo.DiscountValue <= 0 ||
-                promo.ValidFrom > now ||
-                promo.ValidTo < now ||
-                (promo.Books.Count > 0 && !promo.Books.Any(x => x.BookId == bookId)))
-            {
-                return ServiceResult<PurchaseStarted>.Fail("invalid_promo");
-            }
-
-            var totalUsed = await _db.Orders.CountAsync(x => x.PromoCodeId == promo.Id && x.Status == OrderStatus.Paid);
-            var mineUsed = await _db.Orders.CountAsync(x => x.PromoCodeId == promo.Id &&
-                                                            x.BuyerUserId == userId &&
-                                                            x.Status == OrderStatus.Paid);
-
-            if (totalUsed >= promo.TotalUsageLimit || mineUsed >= promo.PerCustomerLimit)
-                return ServiceResult<PurchaseStarted>.Fail("promo_used_up");
-
-            discount = promo.DiscountType == PromoDiscountType.Percentage
-                ? Math.Round(book.Price * (promo.DiscountValue / 100m), 3)
-                : promo.DiscountValue;
-
-            if (book.Price - discount <= 0)
-                return ServiceResult<PurchaseStarted>.Fail("promo_zero_price");
+            await LockPromoCodeAsync(request.PromoCode);
         }
 
+        // Recalculate price after acquiring the lock
+        var priceResult = await CalculatePriceAsync(
+            userId,
+            bookId,
+            request.PromoCode);
+
+        if (!priceResult.Succeeded ||
+            priceResult.Value == null)
+        {
+            return ServiceResult<PurchaseStarted>
+                .Fail(
+                    priceResult.ErrorCode
+                    ?? "price_calculation_failed");
+        }
+
+        var pricing = priceResult.Value;
+
+        // Validate gift information
+        string? recipientMobile = null;
+
+        if (request.IsGift)
+        {
+            if (string.IsNullOrWhiteSpace(
+                request.RecipientMobile))
+            {
+                return ServiceResult<PurchaseStarted>
+                    .Fail("gift_mobile_required");
+            }
+
+            recipientMobile = AccountService.NormalizeMobile(
+                request.RecipientMobile);
+        }
         var method = string.IsNullOrWhiteSpace(request.PaymentMethod)
             ? "card"
             : request.PaymentMethod.Trim().ToLowerInvariant();
 
-        await using var tx = await _db.Database.BeginTransactionAsync();
-
         var order = new Order
         {
             BuyerUserId = userId,
+
             BookId = bookId,
-            PromoCodeId = promo?.Id,
-            Subtotal = book.Price,
-            DiscountAmount = discount,
-            Amount = book.Price - discount,
+
+            PromoCodeId = pricing.PromoCodeId,
+
+            Subtotal = pricing.OriginalPrice,
+
+            DiscountAmount = pricing.DiscountAmount,
+
+            Amount = pricing.FinalPrice,
+
+            Currency = pricing.Currency,
+
             PaymentMethod = method,
+
             IsGift = request.IsGift
         };
 
@@ -224,6 +473,85 @@ public class PurchaseService : IPurchaseService
             await _db.SaveChangesAsync();
             await tx.CommitAsync();
             return ServiceResult<WebhookOutcome>.Ok(new WebhookOutcome("processed", order.Id, order.Status.ToString()));
+        }
+        if (order.PromoCodeId.HasValue)
+        {
+            // Lock promo code during payment confirmation
+            var promoCodes = await _db.PromoCodes
+                .FromSqlInterpolated(
+                    $"SELECT * FROM \"PromoCodes\" WHERE \"Id\" = {order.PromoCodeId.Value} FOR UPDATE")
+                .AsNoTracking()
+                .ToListAsync();
+
+            var promo = promoCodes.SingleOrDefault();
+
+            string? promoError = null;
+
+            if (promo == null)
+            {
+                promoError = "promo_not_found";
+            }
+            else
+            {
+                // Exclude current order from usage calculation
+                promoError = await CheckPromoUsageAsync(
+                    promo,
+                    order.BuyerUserId,
+                    order.Id);
+            }
+
+            if (promoError != null)
+            {
+                // Mock payment refund
+                if (_provider is MockPaymentProvider)
+                {
+                    var refundTime = DateTime.UtcNow;
+
+                    payment.Status = PaymentStatus.Refunded;
+
+                    payment.RefundedAt = refundTime;
+
+                    payment.RefundReason = promoError;
+
+                    order.Status = OrderStatus.Refunded;
+
+                    Audit(
+                        order.BuyerUserId,
+                        "PAYMENT_AUTO_REFUND",
+                        "Order",
+                        order.Id.ToString(),
+                        "REFUNDED",
+                        promoError,
+                        ip);
+
+                    await _db.SaveChangesAsync();
+
+                    await tx.CommitAsync();
+
+                    return ServiceResult<WebhookOutcome>.Ok(
+                        new WebhookOutcome(
+                            "refunded_promo_limit",
+                            order.Id,
+                            order.Status.ToString()));
+                }
+
+                // Real payment provider requires refund handling
+                Audit(
+                    order.BuyerUserId,
+                    "PROMO_PAYMENT_CONFLICT",
+                    "Order",
+                    order.Id.ToString(),
+                    "REQUIRES_REVIEW",
+                    promoError,
+                    ip);
+
+                await _db.SaveChangesAsync();
+
+                await tx.CommitAsync();
+
+                return ServiceResult<WebhookOutcome>
+                    .Fail("promo_payment_requires_review");
+            }
         }
 
         // قفل صف الكتاب للتحقق الآمن من الكوتا قبل التفعيل

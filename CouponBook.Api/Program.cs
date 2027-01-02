@@ -22,7 +22,7 @@ using CouponBook.Api.BackgroundServices;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter())); 
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 // ==========================================
@@ -246,9 +246,21 @@ builder.Services.AddHostedService<BookExpiryNotificationService>();
 
 var app = builder.Build();
 
-await AdminSeeder.SeedAsync(
-    app.Services,
-    app.Configuration);
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider
+        .GetRequiredService<CouponBook.Data.AppDbContext>();
+
+    if (!await db.Admins.AnyAsync(a => a.IsActivated))
+    {
+        var setupKey = Convert.ToHexString(
+            System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+
+        app.Configuration["FirstAdmin:SetupKey"] = setupKey;
+
+        Console.WriteLine($"ADMIN SETUP KEY: {setupKey}");
+    }
+}
 
 if (app.Environment.IsDevelopment())
 {

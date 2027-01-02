@@ -145,7 +145,7 @@ export function LoginDemo({ onLogin, onExpire, session, accounts, onSetup, langu
 
         {step === 'setup' && <>
           <label className="field">الكود السري
-            <input required type="password" value={setupKey} onChange={e => setSetupKey(e.target.value)} />
+            <input required type="password" autoComplete="one-time-code" value={setupKey} onChange={e => setSetupKey(e.target.value)} />
           </label>
           <label className="field">الاسم الكامل
             <input required value={fullName} onChange={e => setFullName(e.target.value)} />
@@ -154,23 +154,23 @@ export function LoginDemo({ onLogin, onExpire, session, accounts, onSetup, langu
             <input required type="tel" pattern="07[789][0-9]{7}" maxLength={10} value={phone} onChange={e => setPhone(digitsOnly(e.target.value).slice(0, 10))} placeholder="07xxxxxxxx" />
           </label>
           <label className="field">البريد الإلكتروني
-            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@example.com" />
+            <input required type="email" name="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@example.com" />
           </label>
           <label className="field">كلمة المرور
-            <span className="password-control"><input required type={showPassword ? 'text' : 'password'} minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" /><button type="button" className="password-toggle" aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'إخفاء' : 'إظهار'}</button></span>
+            <span className="password-control"><input required type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" /><button type="button" className="password-toggle" aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'إخفاء' : 'إظهار'}</button></span>
           </label>
           <label className="field">تأكيد كلمة المرور
-            <span className="password-control"><input required type={showConfirmPassword ? 'text' : 'password'} minLength={8} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="••••••••" /><button type="button" className="password-toggle" aria-label={showConfirmPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowConfirmPassword(value => !value)}>{showConfirmPassword ? 'إخفاء' : 'إظهار'}</button></span>
+            <span className="password-control"><input required type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="••••••••" /><button type="button" className="password-toggle" aria-label={showConfirmPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowConfirmPassword(value => !value)}>{showConfirmPassword ? 'إخفاء' : 'إظهار'}</button></span>
           </label>
           <button className="primary-btn" type="submit">إنشاء الحساب</button>
         </>}
 
         {step === 'login' && <>
           <label className="field">البريد الإلكتروني
-            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@example.com" />
+            <input required type="email" name="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@example.com" />
           </label>
           <label className="field">كلمة المرور
-            <span className="password-control"><input required type={showPassword ? 'text' : 'password'} minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" /><button type="button" className="password-toggle" aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'إخفاء' : 'إظهار'}</button></span>
+            <span className="password-control"><input required type={showPassword ? 'text' : 'password'} autoComplete="current-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" /><button type="button" className="password-toggle" aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'إخفاء' : 'إظهار'}</button></span>
           </label>
           <button className="primary-btn" type="submit">تسجيل الدخول</button>
           <button type="button" className="text-link" onClick={() => { setStep('reset'); setMessage(''); setError(''); }}>نسيت كلمة المرور؟</button>
@@ -178,7 +178,7 @@ export function LoginDemo({ onLogin, onExpire, session, accounts, onSetup, langu
 
         {step === 'reset' && <>
           <label className="field">البريد الإلكتروني
-            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@example.com" />
+            <input required type="email" name="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@example.com" />
           </label>
           <button className="primary-btn" type="submit" disabled={resetSubmitting}>
             {resetSubmitting ? 'جاري الإرسال...' : 'إرسال رابط الاستعادة'}

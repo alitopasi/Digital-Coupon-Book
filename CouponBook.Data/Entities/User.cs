@@ -12,5 +12,6 @@
         public UserStatus Status { get; set; } = UserStatus.Active;
         public decimal TotalSavings { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow; //
+        public DateTime? DeletedAt { get; set; }
         public List<ProviderUser> ProviderAccounts { get; set; } = new();
     }

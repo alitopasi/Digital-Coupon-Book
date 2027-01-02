@@ -33,4 +33,27 @@ public class CatalogController : ControllerBase
 
         return x == null ? NotFound() : Ok(x);
     }
+    // ==============================
+    // Get Provider Details
+    // ==============================
+
+    [HttpGet("providers/{id:int:min(1)}")]
+    public async Task<IActionResult> GetProviderDetails(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var provider = await _c.GetProviderDetailsAsync(
+            id,
+            cancellationToken);
+
+        if (provider == null)
+        {
+            return NotFound(new
+            {
+                code = "provider_not_found"
+            });
+        }
+
+        return Ok(provider);
+    }
 }

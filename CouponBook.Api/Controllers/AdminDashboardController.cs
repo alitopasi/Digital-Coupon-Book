@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace CouponBook.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = "ActiveAdmin")]
 [Route("api/admin/dashboard")]
 public class AdminDashboardController : ControllerBase
 {

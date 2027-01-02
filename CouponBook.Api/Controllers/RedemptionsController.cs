@@ -28,6 +28,7 @@ public class RedemptionsController : ControllerBase
         return int.TryParse(raw, out var id) && id > 0 ? id : null;
     }
 
+    [Authorize(Roles = "Customer")]
     [HttpGet("api/customer/vouchers/{id:int}/qr")]
     public async Task<IActionResult> GetQr([FromRoute] int id, CancellationToken ct)
     {
@@ -45,6 +46,7 @@ public class RedemptionsController : ControllerBase
         return Ok(result.Value);
     }
 
+    [Authorize(Roles = "Provider")]
     [HttpPost("api/provider/redemptions/scan")]
     [HttpPost("api/provider/redemptions/preview")]
     public async Task<IActionResult> Scan([FromBody] ScanVoucherRequest request, CancellationToken ct)
@@ -63,6 +65,7 @@ public class RedemptionsController : ControllerBase
             : BadRequest(new { message = result.ErrorCode });
     }
 
+    [Authorize(Roles = "Provider")]
     [HttpPost("api/provider/redemptions/confirm")]
     public async Task<IActionResult> Confirm([FromBody] ConfirmRedemptionRequest request, CancellationToken ct)
     {

@@ -10,7 +10,7 @@ using System.IO;
 namespace CouponBook.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = "ActiveAdmin")]
 [Route("api/admin/reports")]
 public class ReportsController : ControllerBase
 {

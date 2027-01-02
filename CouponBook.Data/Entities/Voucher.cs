@@ -15,4 +15,10 @@ public class Voucher
     public int ProviderQuota { get; set; }
     public string Terms { get; set; } = "";
     public int DisplayOrder { get; set; }
+   
+    public string? LogoUrl { get; set; }
+
+    public string? BackgroundUrl { get; set; }
+
+    public string? OfferImageUrl { get; set; }
 }

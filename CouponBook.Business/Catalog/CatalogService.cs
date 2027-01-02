@@ -10,6 +10,9 @@ public interface ICatalogService
     Task<List<CategoryDto>> GetCategoriesAsync();
     Task<List<BookListItemDto>> GetBooksAsync(int? cityId, int? categoryId, string? search = null);
     Task<BookDetailDto?> GetBookAsync(int id);
+    Task<ProviderDetailsDto?> GetProviderDetailsAsync(
+    int providerId,
+    CancellationToken cancellationToken = default);
 }
 
 public class CatalogService : ICatalogService
@@ -19,11 +22,13 @@ public class CatalogService : ICatalogService
     public CatalogService(AppDbContext db) => _db = db;
 
     private IQueryable<Book> Visible(DateTime now) =>
-        _db.Books
-            .AsNoTracking()
-            .Where(b => b.Status == BookStatus.Published &&
-                        b.SaleStartAt <= now &&
-                        b.SaleEndAt >= now);
+    _db.Books
+        .AsNoTracking()
+        .Where(b =>
+            (b.Status == BookStatus.Published ||
+             b.Status == BookStatus.SoldOut) &&
+            b.SaleStartAt <= now &&
+            b.SaleEndAt >= now);
 
     public Task<List<CityDto>> GetCitiesAsync() =>
         _db.Cities
@@ -38,7 +43,7 @@ public class CatalogService : ICatalogService
             .AsNoTracking()
             .Where(x => x.IsActive)
             .OrderBy(x => x.NameEn)
-            .Select(x => new CategoryDto(x.Id, x.NameAr, x.NameEn, x.Icon))
+            .Select(x => new CategoryDto(x.Id,x.NameAr,x.NameEn,x.Icon,x.IconImageUrl))
             .ToListAsync();
 
     private IQueryable<Book> Filter(DateTime now, int? cityId, int? categoryId, string? search)
@@ -84,6 +89,7 @@ public class CatalogService : ICatalogService
                 b.Title,
                 b.CoverUrl,
                 b.City,
+                b.Status,
                 b.Price,
                 b.Currency,
                 b.ValidityDays,
@@ -123,7 +129,8 @@ public class CatalogService : ICatalogService
                 b.SaleEndAt,
                 b.VoucherCount,
                 b.Total,
-                copiesLeft);
+                copiesLeft,
+                b.Status);
         }).ToList();
     }
 
@@ -160,26 +167,138 @@ public class CatalogService : ICatalogService
             b.SaleEndAt,
             b.Vouchers.Sum(v => v.FaceValue * v.UsageLimit),
             left,
-            b.Vouchers
-                .OrderBy(v => v.DisplayOrder)
-                .Select(v => new VoucherDto(
-                    v.Id,
-                    v.Title,
-                    v.Description,
-                    v.DiscountType,
-                    v.DiscountValue,
-                    v.FaceValue,
-                    v.UsageLimit,
-                    v.Terms,
-                    new ProviderDto(
-                        v.Provider.Id,
-                        v.Provider.Name,
-                        v.Provider.LogoUrl,
-                        new CategoryDto(
-                            v.Provider.Category.Id,
-                            v.Provider.Category.NameAr,
-                            v.Provider.Category.NameEn,
-                            v.Provider.Category.Icon))))
-                .ToList());
+           b.Vouchers
+    .OrderBy(v => v.DisplayOrder)
+    .ThenBy(v => v.Id)
+    .Select(v => new VoucherDto(
+        v.Id,
+        v.Title,
+        v.Description,
+        v.DiscountType,
+        v.DiscountValue,
+        v.FaceValue,
+        v.UsageLimit,
+        v.Terms,
+
+        new ProviderDto(
+            v.Provider.Id,
+            v.Provider.Name,
+            v.Provider.LogoUrl,
+
+            new CategoryDto(
+    v.Provider.Category.Id,
+    v.Provider.Category.NameAr,
+    v.Provider.Category.NameEn,
+    v.Provider.Category.Icon,
+    v.Provider.Category.IconImageUrl
+)
+        ),
+
+        // Voucher Images
+
+        string.IsNullOrWhiteSpace(v.LogoUrl)
+            ? v.Provider.LogoUrl
+            : v.LogoUrl,
+
+        v.BackgroundUrl,
+
+        v.OfferImageUrl))
+                         
+         .ToList(),
+
+         b.Status);
+    }
+
+    // ==============================
+    // Get Provider Details
+    // ==============================
+
+    public async Task<ProviderDetailsDto?>
+        GetProviderDetailsAsync(
+            int providerId,
+            CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+
+        // Get active provider
+
+        var provider = await _db.Providers
+            .AsNoTracking()
+            .Where(p =>
+                p.Id == providerId &&
+                p.Status == AccountStatus.Active &&
+                p.Category.IsActive)
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                p.LogoUrl,
+                p.Phone,
+                p.WorkingHours,
+                p.Address,
+                p.MapLink,
+
+                Category = new CategoryDto(
+                    p.Category.Id,
+                    p.Category.NameAr,
+                    p.Category.NameEn,
+                    p.Category.Icon,
+                    p.Category.IconImageUrl
+                )
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (provider == null)
+        {
+            return null;
+        }
+
+        // ==============================
+        // Get Provider Offers
+        // ==============================
+
+        var offers = await _db.Vouchers
+            .AsNoTracking()
+            .Where(v =>
+                v.ProviderId == providerId &&
+                v.Book.Status == BookStatus.Published &&
+                v.Book.SaleStartAt <= now &&
+                v.Book.SaleEndAt >= now)
+            .OrderBy(v => v.BookId)
+            .ThenBy(v => v.DisplayOrder)
+            .ThenBy(v => v.Id)
+            .Select(v => new ProviderOfferDto(
+                v.Id,
+                v.BookId,
+                v.Book.Title,
+                v.Title,
+                v.Description,
+                v.DiscountType,
+                v.DiscountValue,
+                v.FaceValue,
+                v.UsageLimit,
+                v.Terms,
+                v.LogoUrl ?? v.Provider.LogoUrl,
+                v.BackgroundUrl,
+                v.OfferImageUrl
+            ))
+            .ToListAsync(cancellationToken);
+
+        // ==============================
+        // Return Provider Details
+        // ==============================
+
+        return new ProviderDetailsDto(
+            provider.Id,
+            provider.Name,
+            provider.LogoUrl,
+            provider.Phone,
+            provider.WorkingHours,
+            provider.Address,
+            provider.MapLink,
+            provider.Category,
+            offers.Count,
+            offers
+        );
     }
 }

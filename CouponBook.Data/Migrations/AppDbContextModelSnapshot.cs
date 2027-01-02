@@ -122,6 +122,11 @@ namespace CouponBook.Data.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<int>("SessionVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("TwoFactorEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -198,6 +203,69 @@ namespace CouponBook.Data.Migrations
                     b.ToTable("AdminActivationTokens", (string)null);
                 });
 
+            modelBuilder.Entity("CouponBook.Data.Entities.AdminPasswordResetToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdminId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsOtpVerified")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime?>("LastRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MobileNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("OtpAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("OtpExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProtectedOtpCode")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RequestCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("RequestWindowStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ResetTokenExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResetTokenHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId")
+                        .IsUnique();
+
+                    b.ToTable("AdminPasswordResetTokens", (string)null);
+                });
+
             modelBuilder.Entity("CouponBook.Data.Entities.AppContent", b =>
                 {
                     b.Property<int>("Id")
@@ -215,7 +283,8 @@ namespace CouponBook.Data.Migrations
 
                     b.Property<string>("ContentType")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -224,14 +293,20 @@ namespace CouponBook.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("ImageUrl")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("LinkUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -239,6 +314,8 @@ namespace CouponBook.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AdminId");
+
+                    b.HasIndex("ContentType", "IsActive", "DisplayOrder");
 
                     b.ToTable("AppContents");
                 });
@@ -327,6 +404,10 @@ namespace CouponBook.Data.Migrations
                     b.Property<string>("Icon")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("IconImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -821,6 +902,10 @@ namespace CouponBook.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<int?>("AdminId")
                         .HasColumnType("integer");
 
@@ -837,6 +922,10 @@ namespace CouponBook.Data.Migrations
                     b.Property<string>("LogoUrl")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("MapLink")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -878,17 +967,16 @@ namespace CouponBook.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("integer");
-
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProviderId");
+                    b.HasIndex("ProviderId")
+                        .IsUnique();
 
-                    b.HasIndex("UserId", "ProviderId");
+                    b.HasIndex("UserId")
+                        .IsUnique();
 
                     b.ToTable("ProviderUsers");
                 });
@@ -982,6 +1070,13 @@ namespace CouponBook.Data.Migrations
                     b.Property<int?>("ReversedByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ScannerNameSnapshot")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int?>("ScannerUserIdSnapshot")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1013,6 +1108,9 @@ namespace CouponBook.Data.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Email")
@@ -1105,6 +1203,10 @@ namespace CouponBook.Data.Migrations
                     b.Property<int?>("AdminId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("BackgroundUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<int>("BookId")
                         .HasColumnType("integer");
 
@@ -1126,6 +1228,14 @@ namespace CouponBook.Data.Migrations
                     b.Property<decimal>("FaceValue")
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("OfferImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int>("ProviderId")
                         .HasColumnType("integer");
@@ -1288,6 +1398,17 @@ namespace CouponBook.Data.Migrations
                     b.HasOne("CouponBook.Data.Entities.Admin", "Admin")
                         .WithOne()
                         .HasForeignKey("CouponBook.Data.Entities.AdminActivationToken", "AdminId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
+                });
+
+            modelBuilder.Entity("CouponBook.Data.Entities.AdminPasswordResetToken", b =>
+                {
+                    b.HasOne("CouponBook.Data.Entities.Admin", "Admin")
+                        .WithOne()
+                        .HasForeignKey("CouponBook.Data.Entities.AdminPasswordResetToken", "AdminId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

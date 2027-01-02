@@ -81,6 +81,111 @@ public class PurchaseController : ControllerBase
         return x == null ? NotFound() : Ok(x);
     }
 
+
+    // ==============================
+    // Get Purchase Receipt
+    // ==============================
+
+    [HttpGet("my/purchases/{orderId:int:min(1)}/receipt")]
+    public async Task<IActionResult> GetPurchaseReceipt(
+        int orderId,
+        CancellationToken cancellationToken)
+    {
+        // Get authenticated customer ID
+
+        if (!int.TryParse(
+            User.FindFirst("sub")?.Value,
+            out var userId) ||
+            userId <= 0)
+        {
+            return Unauthorized();
+        }
+
+        var receipt = await _p.GetPurchaseReceiptAsync(
+            userId,
+            orderId,
+            cancellationToken);
+
+        if (receipt == null)
+        {
+            return NotFound(new
+            {
+                code = "receipt_not_found"
+            });
+        }
+
+        return Ok(receipt);
+    }
+
+    // ==============================
+    // Customer Purchase History
+    // ==============================
+
+    [HttpGet("my/purchases")]
+    public async Task<IActionResult> GetPurchaseHistory(
+        [FromQuery, Range(1, 10000000)] int page = 1,
+        [FromQuery, Range(1, 100)] int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        if (!int.TryParse(
+            User.FindFirst("sub")?.Value,
+            out var userId) ||
+            userId <= 0)
+        {
+            return Unauthorized();
+        }
+
+        var result = await _p.GetPurchaseHistoryAsync(
+            userId,
+            page,
+            pageSize,
+            cancellationToken);
+
+        return Ok(result);
+    }
+
+    // ==============================
+    // Customer Redemption History
+    // ==============================
+
+    [HttpGet("my/redemptions")]
+    public async Task<IActionResult> GetRedemptionHistory(
+        [FromQuery, Range(1, int.MaxValue)]
+    int? customerVoucherId = null,
+
+        [FromQuery, Range(1, int.MaxValue)]
+    int? purchasedBookId = null,
+
+        [FromQuery, Range(1, 10000000)]
+    int page = 1,
+
+        [FromQuery, Range(1, 100)]
+    int pageSize = 25,
+
+        CancellationToken cancellationToken = default)
+    {
+        // Get authenticated customer ID
+
+        if (!int.TryParse(
+            User.FindFirst("sub")?.Value,
+            out var userId) ||
+            userId <= 0)
+        {
+            return Unauthorized();
+        }
+
+        var result =
+            await _p.GetCustomerRedemptionHistoryAsync(
+                userId,
+                customerVoucherId,
+                purchasedBookId,
+                page,
+                pageSize,
+                cancellationToken);
+
+        return Ok(result);
+    }
+
     [HttpGet("my/books")]
     public async Task<IActionResult> Books() =>
         Ok(await _p.GetMyBooksAsync(U));

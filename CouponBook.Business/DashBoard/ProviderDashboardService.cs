@@ -1,128 +1,56 @@
-﻿using System.Globalization;
-using System.Net;
-using System.Text;
-using CouponBook.Business.Auth;
+﻿using CouponBook.Business.Auth;
 using CouponBook.Data;
 using CouponBook.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace CouponBook.Business.Dashboard;
 
-public record TimeSeriesPointDto(
-    string Date,
-    int Uses,
-    decimal DiscountValue,
-    decimal BillAmount);
+// ==============================
+// Provider Dashboard DTOs
+// ==============================
 
-public record OfferPerformanceDto(
+public record ProviderUsageDto(
+    int RedemptionId,
     int VoucherId,
     string VoucherTitle,
-    int UsesCount,
-    int UniqueCustomers,
-    decimal DiscountValue,
-    decimal BillAmount);
-
-public record BranchSummaryDto(
-    int ProviderUserId,
-    string StaffName,
-    string UserType,
-    int UsesCount,
-    int UniqueCustomers,
-    decimal DiscountValueGiven,
-    decimal SalesBroughtByApp);
-
-public record LatestRedemptionDto(
-    int RedemptionId,
-    DateTime RedeemedAt,
-    string VoucherTitle,
-    string CustomerFirstName,
-    int ProviderUserId,
-    decimal FaceValue,
-    decimal? BillAmount);
-
-public record WeekdayCountDto(
-    string DayOfWeek,
-    int Uses);
-
-public record HourCountDto(
-    int Hour,
-    int Uses);
+    DateTime RedeemedAt);
 
 public record ProviderDashboardDto(
     int ProviderId,
-    string Period,
-    DateTime RangeStartUtc,
-    DateTime RangeEndUtc,
-    int VouchersSold,
-    int TotalProviderQuota,
-    double QuotaProgressPercent,
-    int CustomersVisited,
-    int TotalUses,
-    double RedemptionRatePercent,
-    int ExpectedVisitsRemaining,
-    int ExpiringIn30DaysCount,
-    int ReturningCustomersCount,
-    decimal DiscountValueGiven,
-    decimal SalesBroughtByApp,
-    List<TimeSeriesPointDto> UsesOverTime,
-    List<BranchSummaryDto> ByBranch,
-    List<OfferPerformanceDto> ByOffer,
-    List<LatestRedemptionDto> LatestUses,
-    List<WeekdayCountDto> BusiestDays,
-    List<HourCountDto> BusiestHours);
-
-public record ProviderMonthlySummaryDto(
-    int ProviderId,
     string ProviderName,
-    int Year,
-    int Month,
-    DateTime MonthStartUtc,
-    DateTime MonthEndUtc,
-    int VouchersSold,
-    int TotalProviderQuota,
-    double QuotaProgressPercent,
-    int CustomersVisited,
+    string LogoUrl,
+    string Period,
+    DateTime? FromUtc,
+    DateTime ToUtc,
     int TotalUses,
-    double RedemptionRatePercent,
-    int ReturningCustomersCount,
-    decimal DiscountValueGiven,
-    decimal SalesBroughtByApp,
-    List<OfferPerformanceDto> ByOffer,
-    List<BranchSummaryDto> ByBranch);
+    int Page,
+    int PageSize,
+    int TotalPages,
+    List<ProviderUsageDto> UsageHistory);
 
-public record PrintableSummaryFileDto(
-    string FileName,
-    string ContentType,
-    byte[] ContentBytes);
+// ==============================
+// Provider Dashboard Interface
+// ==============================
 
 public interface IProviderDashboardService
 {
-    Task<ServiceResult<ProviderDashboardDto>> GetDashboardAsync(
-        int currentUserId,
-        string? period = "month",
-        DateTime? fromUtc = null,
-        DateTime? toUtc = null,
-        int? filterProviderUserId = null,
-        CancellationToken ct = default);
-
-    Task<ServiceResult<ProviderMonthlySummaryDto>>
-        GetMonthlySummaryAsync(
+    Task<ServiceResult<ProviderDashboardDto>>
+        GetDashboardAsync(
             int currentUserId,
-            int? year = null,
-            int? month = null,
-            int? filterProviderUserId = null,
-            CancellationToken ct = default);
-
-    Task<ServiceResult<PrintableSummaryFileDto>>
-        GetMonthlySummaryPrintableAsync(
-            int currentUserId,
-            int? year = null,
-            int? month = null,
-            int? filterProviderUserId = null,
+            string period = "month",
+            DateTimeOffset? fromUtc = null,
+            DateTimeOffset? toUtc = null,
+            int page = 1,
+            int pageSize = 25,
             CancellationToken ct = default);
 }
 
-public class ProviderDashboardService : IProviderDashboardService
+// ==============================
+// Provider Dashboard Service
+// ==============================
+
+public class ProviderDashboardService
+    : IProviderDashboardService
 {
     private readonly AppDbContext _db;
 
@@ -134,531 +62,188 @@ public class ProviderDashboardService : IProviderDashboardService
     public async Task<ServiceResult<ProviderDashboardDto>>
         GetDashboardAsync(
             int currentUserId,
-            string? period = "month",
-            DateTime? fromUtc = null,
-            DateTime? toUtc = null,
-            int? filterProviderUserId = null,
+            string period = "month",
+            DateTimeOffset? fromUtc = null,
+            DateTimeOffset? toUtc = null,
+            int page = 1,
+            int pageSize = 25,
             CancellationToken ct = default)
     {
+        // Get authenticated provider account
+
         var providerUser = await _db.ProviderUsers
             .AsNoTracking()
-            .Include(pu => pu.Provider)
-            .FirstOrDefaultAsync(
-                pu => pu.UserId == currentUserId
-                      && pu.Status == AccountStatus.Active,
-                ct);
+            .Where(p =>
+                p.UserId == currentUserId &&
+                p.Status == AccountStatus.Active &&
+                p.User.Status == UserStatus.Active &&
+                p.Provider.Status == AccountStatus.Active)
+            .Select(p => new
+            {
+                p.Id,
+                p.ProviderId,
+                ProviderName = p.Provider.Name,
+                LogoUrl = p.Provider.LogoUrl
+            })
+            .SingleOrDefaultAsync(ct);
 
-        if (providerUser is null ||
-            providerUser.Provider is null ||
-            providerUser.Provider.Status != AccountStatus.Active)
+        if (providerUser == null)
         {
             return ServiceResult<ProviderDashboardDto>
                 .Fail("provider_access_denied");
         }
 
-        var providerId = providerUser.ProviderId;
-        var nowUtc = DateTime.UtcNow;
+        // Validate pagination
 
-        var isMainAccount =
-            providerUser.Type == ProviderUserType.Main;
-
-        int? effectiveUserFilter = isMainAccount
-            ? filterProviderUserId
-            : providerUser.Id;
-
-        var (normalizedPeriod, startUtc, endUtc) =
-            ResolveDateRange(period, fromUtc, toUtc, nowUtc);
-
-        var providerVouchers = await _db.Vouchers
-            .AsNoTracking()
-            .Where(v => v.ProviderId == providerId)
-            .Select(v => new
-            {
-                v.Id,
-                v.Title,
-                v.ProviderQuota
-            })
-            .ToListAsync(ct);
-
-        var totalQuota =
-            providerVouchers.Sum(v => v.ProviderQuota);
-
-        var voucherIds = providerVouchers
-            .Select(v => v.Id)
-            .ToList();
-
-        var customerVouchersQuery = _db.CustomerVouchers
-            .AsNoTracking()
-            .Include(cv => cv.PurchasedBook)
-            .Where(cv =>
-                voucherIds.Contains(cv.VoucherId)
-                && cv.PurchasedBook != null
-                && cv.PurchasedBook.Status
-                    != PurchasedBookStatus.Refunded);
-
-        var vouchersSold =
-            await customerVouchersQuery.CountAsync(ct);
-
-        var quotaProgressPercent = totalQuota > 0
-            ? Math.Round(
-                Math.Min(
-                    100.0,
-                    (double)vouchersSold / totalQuota * 100.0),
-                2)
-            : 0.0;
-
-        var activeRemainingVouchers =
-            await customerVouchersQuery
-                .Where(cv =>
-                    cv.UsesRemaining > 0
-                    && cv.Status != CustomerVoucherStatus.Used
-                    && cv.ExpiresAt > nowUtc
-                    && cv.PurchasedBook!.Status
-                        == PurchasedBookStatus.Active
-                    && cv.PurchasedBook.ExpiresAt > nowUtc)
-                .Select(cv => new
-                {
-                    cv.UsesRemaining,
-                    cv.ExpiresAt
-                })
-                .ToListAsync(ct);
-
-        var expectedVisitsRemaining =
-            activeRemainingVouchers.Sum(x => x.UsesRemaining);
-
-        var in30DaysUtc = nowUtc.AddDays(30);
-
-        var expiringIn30DaysCount =
-            activeRemainingVouchers.Count(
-                x => x.ExpiresAt <= in30DaysUtc);
-
-        var redemptionsQuery = _db.Redemptions
-            .AsNoTracking()
-            .Include(r => r.ProviderUser)
-                .ThenInclude(pu => pu.User)
-            .Include(r => r.CustomerVoucher)
-                .ThenInclude(cv => cv.PurchasedBook)
-                    .ThenInclude(pb => pb.Owner)
-            .Where(r =>
-                r.ProviderId == providerId
-                && r.Status == RedemptionStatus.Used
-                && r.ReversedAt == null
-                && r.RedeemedAt >= startUtc
-                && r.RedeemedAt <= endUtc);
-
-        if (effectiveUserFilter.HasValue)
+        if (page < 1 || page > 10000000 ||
+            pageSize < 1 || pageSize > 100)
         {
-            redemptionsQuery = redemptionsQuery
-                .Where(r =>
-                    r.ProviderUserId == effectiveUserFilter.Value);
+            return ServiceResult<ProviderDashboardDto>
+                .Fail("invalid_pagination");
         }
 
-        var periodRedemptions = await redemptionsQuery
-            .OrderByDescending(r => r.RedeemedAt)
-            .ToListAsync(ct);
-
-        var totalUses = periodRedemptions.Count;
-
-        var customersVisited = periodRedemptions
-            .Select(r =>
-                r.CustomerVoucher?.PurchasedBook?.OwnerUserId)
-            .Where(id => id.HasValue)
-            .Select(id => id!.Value)
-            .Distinct()
-            .Count();
-
-        var redemptionRatePercent = vouchersSold > 0
-            ? Math.Round(
-                (double)customersVisited / vouchersSold * 100.0,
-                2)
-            : 0.0;
-
-        var returningCustomersCount = periodRedemptions
-            .Where(r =>
-                r.CustomerVoucher != null
-                && r.CustomerVoucher.UsageLimitSnapshot > 1
-                && r.CustomerVoucher.PurchasedBook?.OwnerUserId
-                    != null)
-            .GroupBy(r => new
-            {
-                OwnerId = r.CustomerVoucher!
-                    .PurchasedBook!.OwnerUserId!.Value,
-
-                r.CustomerVoucherId
-            })
-            .Count(g => g.Count() > 1);
-
-        var discountValueGiven = periodRedemptions
-            .Sum(r => r.FaceValueSnapshot);
-
-        var salesBroughtByApp = periodRedemptions
-            .Sum(r => r.BillAmount ?? 0m);
-
-        var usesOverTime = periodRedemptions
-            .GroupBy(r => r.RedeemedAt.Date)
-            .OrderBy(g => g.Key)
-            .Select(g => new TimeSeriesPointDto(
-                g.Key.ToString(
-                    "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture),
-                g.Count(),
-                g.Sum(x => x.FaceValueSnapshot),
-                g.Sum(x => x.BillAmount ?? 0m)))
-            .ToList();
-
-        // التجميع حسب الفرع / مستخدم الفرع
-        // للحساب الرئيسي يرى كل الفروع، ولمستخدم الفرع يرى فرعه فقط
-
-        var byBranch = periodRedemptions
-            .GroupBy(r => new
-            {
-                r.ProviderUserId,
-
-                StaffName = r.ProviderUser?.User?.FullName
-                    ?? $"User #{r.ProviderUserId}",
-
-                UserType = r.ProviderUser != null
-                    ? r.ProviderUser.Type.ToString()
-                    : string.Empty
-            })
-            .Select(g => new BranchSummaryDto(
-                g.Key.ProviderUserId,
-                g.Key.StaffName,
-                g.Key.UserType,
-                g.Count(),
-
-                g.Select(x =>
-                    x.CustomerVoucher?.PurchasedBook?.OwnerUserId)
-                    .Where(id => id.HasValue)
-                    .Select(id => id!.Value)
-                    .Distinct()
-                    .Count(),
-
-                g.Sum(x => x.FaceValueSnapshot),
-                g.Sum(x => x.BillAmount ?? 0m)))
-            .OrderByDescending(x => x.UsesCount)
-            .ToList();
-
-        var voucherTitleMap = providerVouchers
-            .ToDictionary(v => v.Id, v => v.Title);
-
-        var byOffer = periodRedemptions
-            .Where(r => r.CustomerVoucher != null)
-            .GroupBy(r => r.CustomerVoucher!.VoucherId)
-            .Select(g => new OfferPerformanceDto(
-                g.Key,
-
-                voucherTitleMap.TryGetValue(
-                    g.Key,
-                    out var title)
-                    ? title
-                    : g.First().CustomerVoucher!.TitleSnapshot,
-
-                g.Count(),
-
-                g.Select(x =>
-                    x.CustomerVoucher!.PurchasedBook?.OwnerUserId)
-                    .Where(id => id.HasValue)
-                    .Select(id => id!.Value)
-                    .Distinct()
-                    .Count(),
-
-                g.Sum(x => x.FaceValueSnapshot),
-                g.Sum(x => x.BillAmount ?? 0m)))
-            .OrderByDescending(x => x.UsesCount)
-            .ToList();
-
-        var latestUses = periodRedemptions
-            .Take(20)
-            .Select(r =>
-            {
-                var fullName =
-                    r.CustomerVoucher?
-                        .PurchasedBook?
-                        .Owner?
-                        .FullName?
-                        .Trim()
-                    ?? string.Empty;
-
-                var firstName = fullName
-                    .Split(
-                        ' ',
-                        StringSplitOptions.RemoveEmptyEntries)
-                    .FirstOrDefault()
-                    ?? string.Empty;
-
-                var offerTitle =
-                    !string.IsNullOrWhiteSpace(
-                        r.CustomerVoucher?.TitleSnapshot)
-                    ? r.CustomerVoucher!.TitleSnapshot
-                    : (voucherTitleMap.TryGetValue(
-                        r.CustomerVoucher?.VoucherId ?? 0,
-                        out var t)
-                        ? t
-                        : string.Empty);
-
-                return new LatestRedemptionDto(
-                    r.Id,
-                    r.RedeemedAt,
-                    offerTitle,
-                    firstName,
-                    r.ProviderUserId,
-                    r.FaceValueSnapshot,
-                    r.BillAmount);
-            })
-            .ToList();
-
-        var busiestDays = periodRedemptions
-            .GroupBy(r => r.RedeemedAt.DayOfWeek)
-            .OrderBy(g => g.Key)
-            .Select(g => new WeekdayCountDto(
-                g.Key.ToString(),
-                g.Count()))
-            .ToList();
-
-        var busiestHours = periodRedemptions
-            .GroupBy(r => r.RedeemedAt.Hour)
-            .OrderBy(g => g.Key)
-            .Select(g => new HourCountDto(
-                g.Key,
-                g.Count()))
-            .ToList();
-
-        return ServiceResult<ProviderDashboardDto>
-            .Ok(new ProviderDashboardDto(
-                providerId,
-                normalizedPeriod,
-                startUtc,
-                endUtc,
-                vouchersSold,
-                totalQuota,
-                quotaProgressPercent,
-                customersVisited,
-                totalUses,
-                redemptionRatePercent,
-                expectedVisitsRemaining,
-                expiringIn30DaysCount,
-                returningCustomersCount,
-                discountValueGiven,
-                salesBroughtByApp,
-                usesOverTime,
-                byBranch,
-                byOffer,
-                latestUses,
-                busiestDays,
-                busiestHours));
-    }
-
-    public async Task<ServiceResult<ProviderMonthlySummaryDto>>
-        GetMonthlySummaryAsync(
-            int currentUserId,
-            int? year = null,
-            int? month = null,
-            int? filterProviderUserId = null,
-            CancellationToken ct = default)
-    {
-        var providerUser = await _db.ProviderUsers
-            .AsNoTracking()
-            .Include(pu => pu.Provider)
-            .FirstOrDefaultAsync(
-                pu => pu.UserId == currentUserId
-                      && pu.Status == AccountStatus.Active,
-                ct);
-
-        if (providerUser is null ||
-            providerUser.Provider is null ||
-            providerUser.Provider.Status != AccountStatus.Active)
-        {
-            return ServiceResult<ProviderMonthlySummaryDto>
-                .Fail("provider_access_denied");
-        }
+        // ==============================
+        // Date Filter
+        // ==============================
 
         var nowUtc = DateTime.UtcNow;
 
-        var targetYear = year is >= 2020 and <= 2100
-            ? year.Value
-            : nowUtc.Year;
+        var timeZone = TimeZoneInfo
+            .FindSystemTimeZoneById("Asia/Amman");
 
-        var targetMonth = month is >= 1 and <= 12
-            ? month.Value
-            : nowUtc.Month;
+        var localNow = TimeZoneInfo
+            .ConvertTimeFromUtc(nowUtc, timeZone);
 
-        var monthStartUtc = new DateTime(
-            targetYear,
-            targetMonth,
-            1,
-            0,
-            0,
-            0,
-            DateTimeKind.Utc);
+        DateTime? startUtc = null;
 
-        var monthEndUtc = monthStartUtc
-            .AddMonths(1)
-            .AddTicks(-1);
+        var endUtc = nowUtc;
 
-        var dashRes = await GetDashboardAsync(
-            currentUserId,
-            period: "custom",
-            fromUtc: monthStartUtc,
-            toUtc: monthEndUtc,
-            filterProviderUserId: filterProviderUserId,
-            ct: ct);
-
-        if (!dashRes.Succeeded || dashRes.Value is null)
-        {
-            return ServiceResult<ProviderMonthlySummaryDto>
-                .Fail(dashRes.ErrorCode ?? "monthly_summary_error");
-        }
-
-        var d = dashRes.Value;
-
-        return ServiceResult<ProviderMonthlySummaryDto>
-            .Ok(new ProviderMonthlySummaryDto(
-                providerUser.ProviderId,
-                providerUser.Provider.Name,
-                targetYear,
-                targetMonth,
-                monthStartUtc,
-                monthEndUtc,
-                d.VouchersSold,
-                d.TotalProviderQuota,
-                d.QuotaProgressPercent,
-                d.CustomersVisited,
-                d.TotalUses,
-                d.RedemptionRatePercent,
-                d.ReturningCustomersCount,
-                d.DiscountValueGiven,
-                d.SalesBroughtByApp,
-                d.ByOffer,
-                d.ByBranch));
-    }
-
-    public async Task<ServiceResult<PrintableSummaryFileDto>>
-        GetMonthlySummaryPrintableAsync(
-            int currentUserId,
-            int? year = null,
-            int? month = null,
-            int? filterProviderUserId = null,
-            CancellationToken ct = default)
-    {
-        var summaryRes = await GetMonthlySummaryAsync(
-            currentUserId,
-            year,
-            month,
-            filterProviderUserId,
-            ct);
-
-        if (!summaryRes.Succeeded || summaryRes.Value is null)
-        {
-            return ServiceResult<PrintableSummaryFileDto>
-                .Fail(summaryRes.ErrorCode ?? "monthly_summary_error");
-        }
-
-        var s = summaryRes.Value;
-
-        var sb = new StringBuilder();
-
-        sb.AppendLine("<!DOCTYPE html>");
-
-        sb.AppendLine("<html lang=\"ar\" dir=\"rtl\">");
-
-        sb.AppendLine(
-            "<head><meta charset=\"utf-8\" /><title>Monthly Summary</title>");
-
-        sb.AppendLine("<style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:8px;text-align:right}h1,h2{margin:0 0 12px}</style>");
-
-        sb.AppendLine("</head><body>");
-
-        sb.AppendLine($"<h1>الملخص الشهري للمزوّد: {WebUtility.HtmlEncode(s.ProviderName)}</h1>");
-
-        sb.AppendLine($"<p>الشهر: {s.Year:D4}-{s.Month:D2}</p>");
-
-        sb.AppendLine("<table>");
-
-        sb.AppendLine($"<tr><th>القسائم المباعة / الحصة</th><td>{s.VouchersSold} / {s.TotalProviderQuota} ({s.QuotaProgressPercent}%)</td></tr>");
-
-        sb.AppendLine($"<tr><th>العملاء الزائرون</th><td>{s.CustomersVisited}</td></tr>");
-
-        sb.AppendLine($"<tr><th>إجمالي الاستخدامات</th><td>{s.TotalUses}</td></tr>");
-
-        sb.AppendLine($"<tr><th>نسبة الاسترداد</th><td>{s.RedemptionRatePercent}%</td></tr>");
-
-        sb.AppendLine($"<tr><th>العملاء العائدون</th><td>{s.ReturningCustomersCount}</td></tr>");
-
-        sb.AppendLine($"<tr><th>قيمة الخصومات الممنوحة</th><td>{s.DiscountValueGiven:F2} JOD</td></tr>");
-
-        sb.AppendLine($"<tr><th>مبيعات الفواتير المسجلة</th><td>{s.SalesBroughtByApp:F2} JOD</td></tr>");
-
-        sb.AppendLine("</table>");
-
-        sb.AppendLine("<h2>الأداء حسب العرض</h2><table><thead><tr><th>العرض</th><th>الاستخدامات</th><th>العملاء</th><th>قيمة الخصم</th></tr></thead><tbody>");
-
-        foreach (var o in s.ByOffer)
-        {
-            sb.AppendLine($"<tr><td>{WebUtility.HtmlEncode(o.VoucherTitle)}</td><td>{o.UsesCount}</td><td>{o.UniqueCustomers}</td><td>{o.DiscountValue:F2}</td></tr>");
-        }
-
-        sb.AppendLine("</tbody></table></body></html>");
-
-        var bytes = new UTF8Encoding(
-            encoderShouldEmitUTF8Identifier: true)
-            .GetBytes(sb.ToString());
-
-        var fileName =
-            $"provider_{s.ProviderId}_summary_{s.Year:D4}_{s.Month:D2}.html";
-
-        return ServiceResult<PrintableSummaryFileDto>
-            .Ok(new PrintableSummaryFileDto(
-                fileName,
-                "text/html; charset=utf-8",
-                bytes));
-    }
-
-    private static (
-        string Period,
-        DateTime StartUtc,
-        DateTime EndUtc)
-        ResolveDateRange(
-            string? period,
-            DateTime? fromUtc,
-            DateTime? toUtc,
-            DateTime nowUtc)
-    {
-        var key = (period ?? "month")
+        period = (period ?? "month")
             .Trim()
             .ToLowerInvariant();
 
-        if (key == "custom" &&
-            fromUtc.HasValue &&
-            toUtc.HasValue)
+        switch (period)
         {
-            var start = fromUtc.Value <= toUtc.Value
-                ? fromUtc.Value
-                : toUtc.Value;
+            case "today":
 
-            var end = fromUtc.Value <= toUtc.Value
-                ? toUtc.Value
-                : fromUtc.Value;
+                startUtc = TimeZoneInfo.ConvertTimeToUtc(
+                    localNow.Date,
+                    timeZone);
 
-            return ("custom", start, end);
+                break;
+
+            case "week":
+
+                var weekStart = localNow.Date.AddDays(
+                    -(int)localNow.DayOfWeek);
+
+                startUtc = TimeZoneInfo.ConvertTimeToUtc(
+                    weekStart,
+                    timeZone);
+
+                break;
+
+            case "month":
+
+                var monthStart = new DateTime(
+                    localNow.Year,
+                    localNow.Month,
+                    1);
+
+                startUtc = TimeZoneInfo.ConvertTimeToUtc(
+                    monthStart,
+                    timeZone);
+
+                break;
+
+            case "all":
+
+                startUtc = null;
+
+                break;
+
+            case "custom":
+
+                if (!fromUtc.HasValue ||
+                    !toUtc.HasValue ||
+                    fromUtc.Value >= toUtc.Value)
+                {
+                    return ServiceResult<ProviderDashboardDto>
+                        .Fail("invalid_date_range");
+                }
+
+                startUtc = fromUtc.Value.UtcDateTime;
+
+                endUtc = toUtc.Value.UtcDateTime;
+
+                break;
+
+            default:
+
+                return ServiceResult<ProviderDashboardDto>
+                    .Fail("invalid_period");
         }
 
-        return key switch
+        // ==============================
+        // Get Successful Redemptions
+        // ==============================
+
+        var query = _db.Redemptions
+            .AsNoTracking()
+            .Where(r =>
+                r.ProviderId == providerUser.ProviderId &&
+                r.ProviderUserId == providerUser.Id &&
+                r.Status == RedemptionStatus.Used &&
+                r.ReversedAt == null &&
+                r.RedeemedAt <= endUtc);
+
+        if (startUtc.HasValue)
         {
-            "today" => (
-                "today",
-                nowUtc.Date,
-                nowUtc),
+            query = query.Where(r =>
+                r.RedeemedAt >= startUtc.Value);
+        }
 
-            "week" => (
-                "week",
-                nowUtc.Date.AddDays(-6),
-                nowUtc),
+        // Total successful uses
 
-            _ => (
-                "month",
-                nowUtc.Date.AddDays(-29),
-                nowUtc)
-        };
+        var totalUses = await query.CountAsync(ct);
+
+        // ==============================
+        // Usage History
+        // ==============================
+
+        var history = await query
+            .OrderByDescending(r => r.RedeemedAt)
+            .ThenByDescending(r => r.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(r => new ProviderUsageDto(
+                r.Id,
+                r.CustomerVoucher.VoucherId,
+                r.CustomerVoucher.TitleSnapshot,
+                r.RedeemedAt
+            ))
+            .ToListAsync(ct);
+
+        // ==============================
+        // Return Dashboard
+        // ==============================
+
+        var result = new ProviderDashboardDto(
+            providerUser.ProviderId,
+            providerUser.ProviderName,
+            providerUser.LogoUrl,
+            period,
+            startUtc,
+            endUtc,
+            totalUses,
+            page,
+            pageSize,
+            (int)Math.Ceiling(
+                (double)totalUses / pageSize),
+            history
+        );
+
+        return ServiceResult<ProviderDashboardDto>
+            .Ok(result);
     }
 }

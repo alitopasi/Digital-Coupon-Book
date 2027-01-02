@@ -19,6 +19,7 @@ public class Admin
     public bool IsActive { get; set; } = true;
 
     public bool TwoFactorEnabled { get; set; } = true;
+    public int SessionVersion { get; set; } = 0;
 
     public DateTime? ActivatedAt { get; set; }
 

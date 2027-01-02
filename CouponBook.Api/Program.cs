@@ -15,6 +15,9 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using CouponBook.Api.Seeders;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.AspNetCore.StaticFiles;
+using CouponBook.Api.BackgroundServices;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,19 +25,41 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter())); 
 builder.Services.AddOpenApi();
 
+// ==========================================
+// CORS Configuration
+// ==========================================
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontendPolicy", policy =>
+    {
+        if (builder.Environment.IsDevelopment())
+        {
+            policy.WithOrigins(
+                "http://localhost:3000",
+                "http://127.0.0.1:3000",
+                "http://localhost:8081",
+                "http://127.0.0.1:8081"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+        }
+    });
+});
+
 // قاعدة البيانات
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString(
+            "DefaultConnection")));
 
 builder.Services.AddScoped<IQrTokenService, QrTokenService>();
-builder.Services.AddScoped<IRedemptionService, RedemptionService>();
 
 builder.Services.AddScoped<IReportsService, ReportsService>();
 
 builder.Services.AddScoped<IProviderDashboardService, ProviderDashboardService>();
-builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 
-builder.Services.AddScoped<IQrTokenService, QrTokenService>();
+builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
 
 // Identity is used as the user store; customer login is mobile + WhatsApp OTP.
 builder.Services.AddIdentityCore<User>(options =>
@@ -67,6 +92,61 @@ builder.Services
     .AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
+        // ==============================
+        // Check Mobile Account Status
+        // ==============================
+
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var principal = context.Principal;
+
+                var accountType = principal?
+                    .FindFirst("account_type")?.Value;
+
+                // Admin accounts are validated
+                // through the ActiveAdmin policy
+
+                if (accountType == "Admin")
+                {
+                    return;
+                }
+
+                // Validate mobile account
+
+                if (accountType != "User" ||
+                    !int.TryParse(
+                        principal?.FindFirst("sub")?.Value,
+                        out var userId))
+                {
+                    context.Fail("Invalid mobile account.");
+                    return;
+                }
+
+                var db = context.HttpContext
+                    .RequestServices
+                    .GetRequiredService<AppDbContext>();
+
+                // Check if the account is active
+
+                var active = await db.Users
+                                     .AsNoTracking()
+                                     .AnyAsync(
+                                        u => u.Id == userId &&
+                                        u.Status == UserStatus.Active &&
+                                        u.DeletedAt == null,
+                                        context.HttpContext.RequestAborted);
+
+                if (!active)
+                {
+                    context.Fail(
+                        "Account is blocked or inactive.");
+
+                    return;
+                }
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -111,6 +191,17 @@ builder.Services.AddAuthorization(options =>
             if (subject != $"admin:{adminId}")
                 return false;
 
+            var sessionVersionClaim = context.User
+    .FindFirst("session_version")?.Value;
+
+            if (!int.TryParse(
+                    sessionVersionClaim,
+                    out var sessionVersion) ||
+                sessionVersion < 0)
+            {
+                return false;
+            }
+
             var db = httpContext.RequestServices
                 .GetRequiredService<AppDbContext>();
 
@@ -120,7 +211,8 @@ builder.Services.AddAuthorization(options =>
                     admin =>
                         admin.Id == adminId &&
                         admin.IsActive &&
-                        admin.IsActivated,
+                        admin.IsActivated &&
+                        admin.SessionVersion == sessionVersion,
                     httpContext.RequestAborted);
         });
     });
@@ -150,6 +242,8 @@ builder.Services.AddScoped<IPurchaseService, PurchaseService>();
 builder.Services.AddScoped<IRedemptionService, RedemptionService>();
 builder.Services.AddScoped<IWhatsAppSender, WhatsAppSender>();
 
+builder.Services.AddHostedService<BookExpiryNotificationService>();
+
 var app = builder.Build();
 
 await AdminSeeder.SeedAsync(
@@ -162,7 +256,74 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
+
+
 app.UseHttpsRedirection();
+
+app.UseRouting();
+
+app.UseCors("FrontendPolicy");
+// ==========================================
+// Configure Uploaded Images
+// ==========================================
+
+var uploadsPath = Path.Combine(
+    app.Environment.ContentRootPath,
+    "App_Data",
+    "uploads");
+
+// Create uploads directory if missing
+
+Directory.CreateDirectory(uploadsPath);
+
+// Create image directories
+
+var imageFolders = new[]
+{
+    "vouchers",
+    "books",
+    "providers",
+    "categories",
+    "banners"
+};
+
+foreach (var folder in imageFolders)
+{
+    Directory.CreateDirectory(
+        Path.Combine(uploadsPath, folder));
+}
+
+// Allow serving WebP images only
+
+var imageContentTypes =
+    new FileExtensionContentTypeProvider();
+
+imageContentTypes.Mappings.Clear();
+
+imageContentTypes.Mappings[".webp"] = "image/webp";
+
+// Serve uploaded images
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(
+        uploadsPath),
+
+    RequestPath = "/uploads",
+
+    ContentTypeProvider = imageContentTypes,
+
+    ServeUnknownFileTypes = false,
+
+    OnPrepareResponse = context =>
+    {
+        context.Context.Response.Headers["Cache-Control"] =
+            "public,max-age=86400";
+
+        context.Context.Response.Headers["X-Content-Type-Options"] =
+            "nosniff";
+    }
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

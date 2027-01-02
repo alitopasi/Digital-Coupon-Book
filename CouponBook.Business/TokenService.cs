@@ -90,6 +90,8 @@ public class TokenService : ITokenService
 
             new("admin_id", admin.Id.ToString()),
 
+            new("session_version", admin.SessionVersion.ToString()),
+
             new("role", "Admin")
         };
 

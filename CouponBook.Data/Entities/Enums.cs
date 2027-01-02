@@ -1,7 +1,6 @@
 namespace CouponBook.Data.Entities;
 
 public enum AccountStatus { Active, Suspended }
-public enum ProviderUserType { Main, Branch }
 public enum DiscountType { Percentage, FixedAmount, FreeItem, BuyOneGetOne }
 public enum BookStatus { Draft, Published, SoldOut, Unpublished }
 public enum OrderStatus { Pending, Paid, Failed, Cancelled, Refunded }

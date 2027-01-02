@@ -6,6 +6,7 @@ import { digitsOnly, isJordanianMobile } from '../lib/inputValidation';
 import type { AdminAccount } from '../lib/types';
 
 type NewAdminInput = {
+  fullName: string;
   email: string;
   phone: string;
   password: string;
@@ -25,6 +26,7 @@ export function Admins({
   onDelete: (admin: AdminAccount) => void;
 }) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -35,6 +37,7 @@ export function Admins({
   const [submitting, setSubmitting] = useState(false);
 
   const resetForm = () => {
+    setFullName('');
     setEmail('');
     setPhone('');
     setPassword('');
@@ -60,6 +63,10 @@ export function Admins({
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = digitsOnly(phone);
 
+    if (!fullName.trim()) {
+      setError('يرجى إدخال اسم الأدمن.');
+      return;
+    }
     if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError('يرجى إدخال بريد إلكتروني صحيح.');
       return;
@@ -72,8 +79,8 @@ export function Admins({
       setError('رقم الهاتف يجب أن يكون أردنيًا من 10 أرقام ويبدأ بـ 077 أو 078 أو 079.');
       return;
     }
-    if (password.length < 6) {
-      setError('كلمة المرور يجب أن تكون 6 أحرف على الأقل.');
+    if (password.length < 8 || !/\d/.test(password) || !/[a-z]/.test(password)) {
+      setError('كلمة المرور: 8 خانات على الأقل، فيها رقم وحرف إنجليزي صغير.');
       return;
     }
     if (password !== confirmPassword) {
@@ -84,6 +91,7 @@ export function Admins({
     setSubmitting(true);
     setError('');
     const result = await onAdd({
+      fullName: fullName.trim(),
       email: normalizedEmail,
       phone: normalizedPhone,
       password,
@@ -124,7 +132,7 @@ export function Admins({
           <span className={`status-dot ${isBackendConnected ? 'green-dot' : ''}`} />
           <span>
             {isBackendConnected
-              ? 'متصل بالخادم (POST /api/admins)'
+              ? 'متصل بالخادم (POST /api/admin/admins)'
               : 'وضع تجريبي محلي — جاهز للربط بالخادم عبر VITE_API_BASE_URL'}
           </span>
         </div>
@@ -209,6 +217,10 @@ export function Admins({
               </div>
               <div className="form-grid account-fields">
                 <label className="field">
+                  الاسم الكامل
+                  <input required value={fullName} onChange={event => setFullName(event.target.value)} />
+                </label>
+                <label className="field">
                   البريد الإلكتروني
                   <input
                     required
@@ -237,7 +249,7 @@ export function Admins({
                     <input
                       required
                       type={showPassword ? 'text' : 'password'}
-                      minLength={6}
+                      minLength={8}
                       value={password}
                       onChange={event => setPassword(event.target.value)}
                       placeholder="••••••••"
@@ -258,7 +270,7 @@ export function Admins({
                     <input
                       required
                       type={showConfirmPassword ? 'text' : 'password'}
-                      minLength={6}
+                      minLength={8}
                       value={confirmPassword}
                       onChange={event => setConfirmPassword(event.target.value)}
                       placeholder="••••••••"
@@ -278,7 +290,7 @@ export function Admins({
                 <span className="account-security-icon">✓</span>
                 <div>
                   <b>الدخول بالبريد الإلكتروني وكلمة المرور</b>
-                  <small>يتم إرسال الطلب إلى نقطة النهاية POST /api/admins عند تفعيل الربط مع الخادم.</small>
+                  <small>يتم إرسال الطلب إلى نقطة النهاية POST /api/admin/admins عند تفعيل الربط مع الخادم.</small>
                 </div>
               </div>
             </div>

@@ -73,11 +73,13 @@ public class RedemptionService : IRedemptionService
         CancellationToken ct = default)
     {
         var lastRedeemedAt = await _db.Redemptions
-            .AsNoTracking()
-            .Where(r => r.CustomerVoucherId == customerVoucherId)
-            .OrderByDescending(r => r.RedeemedAt)
-            .Select(r => (DateTime?)r.RedeemedAt)
-            .FirstOrDefaultAsync(ct);
+    .AsNoTracking()
+    .Where(r =>
+        r.CustomerVoucherId == customerVoucherId &&
+        r.Status == RedemptionStatus.Used)
+    .OrderByDescending(r => r.RedeemedAt)
+    .Select(r => (DateTime?)r.RedeemedAt)
+    .FirstOrDefaultAsync(ct);
 
         return ServiceResult<NoUsesLeftResult>.Ok(new NoUsesLeftResult(NoUsesLeftMessage, lastRedeemedAt));
     }
@@ -191,6 +193,46 @@ public class RedemptionService : IRedemptionService
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
+        // Lock and verify scanner assignment
+
+        var scannerAssignments = await _db.ProviderUsers
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"ProviderUsers\" WHERE \"Id\" = {pu.Id} FOR SHARE")
+            .AsNoTracking()
+            .ToListAsync(ct);
+
+        var scannerAssignment =
+            scannerAssignments.SingleOrDefault();
+
+        if (scannerAssignment == null ||
+            scannerAssignment.UserId != uid ||
+            scannerAssignment.ProviderId != pu.ProviderId ||
+            scannerAssignment.Status != AccountStatus.Active)
+        {
+            return ServiceResult<RedemptionResult>
+                .Fail("provider_account_changed");
+        }
+
+        // Get scanner information
+
+        var scanner = await _db.Users
+            .AsNoTracking()
+            .Where(user =>
+                user.Id == uid &&
+                user.Status == UserStatus.Active)
+            .Select(user => new
+            {
+                user.Id,
+                user.FullName
+            })
+            .SingleOrDefaultAsync(ct);
+
+        if (scanner == null)
+        {
+            return ServiceResult<RedemptionResult>
+                .Fail("scanner_account_inactive");
+        }
+
         // تحديث ذري في PostgreSQL لمنع الاسترداد المزدوج عند التزامن
         var rowsAffected = await _db.Database.ExecuteSqlInterpolatedAsync($@"
             UPDATE ""CustomerVouchers""
@@ -226,11 +268,23 @@ public class RedemptionService : IRedemptionService
         var r = new Redemption
         {
             CustomerVoucherId = cvSnapshot.Id,
+
             ProviderId = pu.ProviderId,
+
             ProviderUserId = pu.Id,
+
+            // Scanner information snapshot
+
+            ScannerUserIdSnapshot = scanner.Id,
+
+            ScannerNameSnapshot = scanner.FullName,
+
             FaceValueSnapshot = cvSnapshot.FaceValueSnapshot,
+
             BillAmount = bill,
+
             Status = RedemptionStatus.Used,
+
             RedeemedAt = redeemedAt
         };
 

@@ -8,6 +8,11 @@ public class Redemption
     public Provider Provider { get; set; } = null!;
     public int ProviderUserId { get; set; }
     public ProviderUser ProviderUser { get; set; } = null!;
+    // Scanner information at redemption time
+
+    public int? ScannerUserIdSnapshot { get; set; }
+
+    public string? ScannerNameSnapshot { get; set; }
     public DateTime RedeemedAt { get; set; } = DateTime.UtcNow;
     public decimal FaceValueSnapshot { get; set; }
     public decimal? BillAmount { get; set; }

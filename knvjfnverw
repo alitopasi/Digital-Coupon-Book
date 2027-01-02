@@ -1,0 +1,62 @@
+3c89568 Ali Sat Jan 2 14:21:58 2027 +0300 Add mobile app
+
+ .../irbidbook_web/irbidbook(2) (2)/.expo/README.md |   14 [32m+[m
+ .../irbidbook(2) (2)/.expo/devices.json            |    3 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/.gitignore      |    2 [32m+[m
+ .../irbidbook(2) (2)/BRD-admin-audit.md            |   40 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/README.md       |   31 [32m+[m
+ mobile-app/irbidbook_web/irbidbook(2) (2)/TODO.md  |   15 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/app.config.ts   |    1 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/architecture.md |   23 [32m+[m
+ .../irbidbook(2) (2)/assets/images/icon.png        |  Bin [31m0[m -> [32m192[m bytes
+ .../irbidbook_web/irbidbook(2) (2)/index.html      |   14 [32m+[m
+ .../irbidbook(2) (2)/package-lock.json             | 7399 [32m++++++++++++++++++++[m
+ .../irbidbook_web/irbidbook(2) (2)/package.json    |   29 [32m+[m
+ mobile-app/irbidbook_web/irbidbook(2) (2)/plan.md  |   19 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/pnpm-lock.yaml  | 1316 [32m++++[m
+ .../irbidbook(2) (2)/pnpm-workspace.yaml           |    1 [32m+[m
+ .../irbidbook(2) (2)/public/manus-routes.json      |    1 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/requirements.md |   44 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/src/App.tsx     |   98 [32m+[m
+ .../src/components/AccountModal.tsx                |   49 [32m+[m
+ .../src/components/EntityModal.tsx                 |   42 [32m+[m
+ .../src/components/PopupDialog.tsx                 |   24 [32m+[m
+ .../src/components/SessionConfirm.css              |    1 [32m+[m
+ .../src/components/SessionConfirm.tsx              |   30 [32m+[m
+ .../irbidbook(2) (2)/src/components/ui.tsx         |   21 [32m+[m
+ .../irbidbook(2) (2)/src/data/demo.ts              |   53 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/src/i18n/ar.ts  |  511 [32m++[m
+ .../irbidbook_web/irbidbook(2) (2)/src/i18n/en.ts  |  625 [32m++[m
+ .../irbidbook(2) (2)/src/i18n/index.test.ts        |   96 [32m+[m
+ .../irbidbook(2) (2)/src/i18n/index.ts             |   59 [32m+[m
+ .../irbidbook(2) (2)/src/lib/adminApi.ts           |  174 [32m+[m
+ .../irbidbook(2) (2)/src/lib/imageUpload.test.ts   |   42 [32m+[m
+ .../irbidbook(2) (2)/src/lib/imageUpload.ts        |   44 [32m+[m
+ .../irbidbook(2) (2)/src/lib/inputValidation.ts    |    3 [32m+[m
+ .../irbidbook(2) (2)/src/lib/navigation.ts         |    8 [32m+[m
+ .../irbidbook(2) (2)/src/lib/types.ts              |   15 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/src/main.tsx    |   10 [32m+[m
+ .../irbidbook(2) (2)/src/pages/ActivityLog.tsx     |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Admins.tsx          |  301 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Books.tsx           |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Categories.tsx      |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Cities.tsx          |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Content.tsx         |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Customers.tsx       |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Dashboard.tsx       |    8 [32m+[m
+ .../irbidbook(2) (2)/src/pages/LoginDemo.tsx       |  182 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Notifications.tsx   |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Orders.tsx          |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Promos.tsx          |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Providers.tsx       |   44 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Quotas.tsx          |    6 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Reports.tsx         |    7 [32m+[m
+ .../irbidbook(2) (2)/src/pages/Vouchers.tsx        |    6 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/src/styles.css  |   48 [32m+[m
+ .../irbidbook(2) (2)/src/vite-env.d.ts             |    1 [32m+[m
+ .../irbidbook(2) (2)/tsconfig.app.json             |   22 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/tsconfig.json   |   13 [32m+[m
+ .../irbidbook(2) (2)/tsconfig.node.json            |   16 [32m+[m
+ .../irbidbook_web/irbidbook(2) (2)/vite.config.ts  |    9 [32m+[m
+ mobile-app/irbidbook_web/package-lock.json         |    6 [32m+[m
+ 59 files changed, 11580 insertions(+)

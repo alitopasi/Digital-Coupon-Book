@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+﻿using System.ComponentModel.DataAnnotations;
 using CouponBook.Business.Dashboard;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,97 +6,66 @@ using Microsoft.AspNetCore.Mvc;
 namespace CouponBook.Api.Controllers;
 
 [ApiController]
-[Authorize]
 [Route("api/provider/dashboard")]
+[Authorize(Roles = "Provider")]
 public class ProviderDashboardController : ControllerBase
 {
-    private readonly IProviderDashboardService _dashboardService;
+    private readonly IProviderDashboardService
+        _dashboardService;
 
-    public ProviderDashboardController(IProviderDashboardService dashboardService)
+    public ProviderDashboardController(
+        IProviderDashboardService dashboardService)
     {
         _dashboardService = dashboardService;
     }
 
-    private int? GetCurrentUserId()
-    {
-        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                  ?? User.FindFirstValue("sub")
-                  ?? User.FindFirstValue("userId");
-
-        return int.TryParse(raw, out var id) && id > 0 ? id : null;
-    }
+    // ==============================
+    // Get Provider Dashboard
+    // ==============================
 
     [HttpGet]
     public async Task<IActionResult> GetDashboard(
-        [FromQuery] string? period = "month",
-        [FromQuery] DateTime? fromUtc = null,
-        [FromQuery] DateTime? toUtc = null,
-        [FromQuery] int? providerUserId = null,
+        [FromQuery] string period = "month",
+        [FromQuery] DateTimeOffset? fromUtc = null,
+        [FromQuery] DateTimeOffset? toUtc = null,
+        [FromQuery, Range(1, 10000000)] int page = 1,
+        [FromQuery, Range(1, 100)] int pageSize = 25,
         CancellationToken ct = default)
     {
-        var currentUserId = GetCurrentUserId();
-        if (currentUserId is null)
-            return Unauthorized();
+        // Get authenticated user ID
 
-        var result = await _dashboardService.GetDashboardAsync(
-            currentUserId.Value,
-            period,
-            fromUtc,
-            toUtc,
-            providerUserId,
-            ct);
+        if (!int.TryParse(
+            User.FindFirst("sub")?.Value,
+            out var currentUserId) ||
+            currentUserId <= 0)
+        {
+            return Unauthorized();
+        }
+
+        var result =
+            await _dashboardService.GetDashboardAsync(
+                currentUserId,
+                period,
+                fromUtc,
+                toUtc,
+                page,
+                pageSize,
+                ct);
 
         if (!result.Succeeded)
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = result.ErrorCode });
+        {
+            if (result.ErrorCode ==
+                "provider_access_denied")
+            {
+                return Forbid();
+            }
+
+            return BadRequest(new
+            {
+                code = result.ErrorCode
+            });
+        }
 
         return Ok(result.Value);
-    }
-
-    [HttpGet("monthly-summary")]
-    public async Task<IActionResult> GetMonthlySummary(
-        [FromQuery] int? year = null,
-        [FromQuery] int? month = null,
-        [FromQuery] int? providerUserId = null,
-        CancellationToken ct = default)
-    {
-        var currentUserId = GetCurrentUserId();
-        if (currentUserId is null)
-            return Unauthorized();
-
-        var result = await _dashboardService.GetMonthlySummaryAsync(
-            currentUserId.Value,
-            year,
-            month,
-            providerUserId,
-            ct);
-
-        if (!result.Succeeded)
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = result.ErrorCode });
-
-        return Ok(result.Value);
-    }
-
-    [HttpGet("monthly-summary/export")]
-    public async Task<IActionResult> ExportMonthlySummary(
-        [FromQuery] int? year = null,
-        [FromQuery] int? month = null,
-        [FromQuery] int? providerUserId = null,
-        CancellationToken ct = default)
-    {
-        var currentUserId = GetCurrentUserId();
-        if (currentUserId is null)
-            return Unauthorized();
-
-        var result = await _dashboardService.GetMonthlySummaryPrintableAsync(
-            currentUserId.Value,
-            year,
-            month,
-            providerUserId,
-            ct);
-
-        if (!result.Succeeded || result.Value is null)
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = result.ErrorCode });
-
-        return File(result.Value.ContentBytes, result.Value.ContentType, result.Value.FileName);
     }
 }

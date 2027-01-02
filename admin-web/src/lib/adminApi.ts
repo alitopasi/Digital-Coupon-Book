@@ -2,14 +2,15 @@
 // Configure VITE_API_BASE_URL in your .env file when connecting the backend:
 //   VITE_API_BASE_URL=http://localhost:3000
 // Expected backend endpoints:
-//   POST   /api/admins              body: { email, phone, password }
-//   PATCH  /api/admins/:id/status   body: { status: 'active' | 'suspended' }
-//   DELETE /api/admins/:id
+//   POST   /api/admin/admins              body: { email, phone, password }
+//   PATCH  /api/admin/admins/:id/status   body: { status: 'active' | 'suspended' }
+//   DELETE /api/admin/admins/:id
 //   POST   /api/auth/forgot-password body: { email }
 
 import type { AdminAccount } from './types';
 
 export type CreateAdminPayload = {
+  fullName: string;
   email: string;
   phone: string;
   password: string;
@@ -57,12 +58,13 @@ export async function createAdminApi(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admins`, {
+    const response = await fetch(`${API_BASE_URL}/api/admin/admins`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify({
+        fullName: payload.fullName,
         email: payload.email,
-        phone: payload.phone,
+        mobile: payload.phone,
         password: payload.password,
       }),
     });
@@ -107,7 +109,7 @@ export async function toggleAdminStatusApi(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admins/${encodeURIComponent(String(id))}/status`, {
+    const response = await fetch(`${API_BASE_URL}/api/admin/admins/${encodeURIComponent(String(id))}/status`, {
       method: 'PATCH',
       headers: getAuthHeaders(),
       body: JSON.stringify({ status: nextStatus === 'نشط' ? 'active' : 'suspended' }),
@@ -128,7 +130,7 @@ export async function deleteAdminApi(id: number | string): Promise<ApiResult<nul
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admins/${encodeURIComponent(String(id))}`, {
+    const response = await fetch(`${API_BASE_URL}/api/admin/admins/${encodeURIComponent(String(id))}`, {
       method: 'DELETE',
       headers: getAuthHeaders(),
     });
@@ -170,5 +172,29 @@ export async function requestPasswordResetApi(
       mode: 'api',
       error: 'تعذر الاتصال بالخادم. يرجى التحقق من رابط الـ Backend والمحاولة مرة أخرى.',
     };
+  }
+}
+
+export async function listAdminsApi(): Promise<ApiResult<AdminAccount[]>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/admin/admins`, { headers: getAuthHeaders() });
+    if (!response.ok) return { ok: false, mode: 'api', error: `تعذر تحميل حسابات الأدمن (${response.status}).` };
+    const body = await response.json();
+    return {
+      ok: true,
+      mode: 'api',
+      data: body.map((a: any): AdminAccount => ({
+        id: a.id,
+        email: a.email ?? '',
+        phone: a.mobile ?? '',
+        password: '',
+        role: a.isPrimary ? 'مدير المنصة' : 'أدمن',
+        status: a.isActive ? 'نشط' : 'موقوف',
+        createdAt: new Date(a.createdAt).toLocaleDateString('ar-JO'),
+        isPrimary: a.isPrimary,
+      })),
+    };
+  } catch {
+    return { ok: false, mode: 'api', error: 'تعذر الاتصال بالخادم.' };
   }
 }

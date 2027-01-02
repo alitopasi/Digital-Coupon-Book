@@ -17,4 +17,5 @@ public class Category
     public string? IconImageUrl { get; set; }
 
     public bool IsActive { get; set; } = true;
+    public bool IsDeleted { get; set; }
 }

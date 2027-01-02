@@ -141,6 +141,7 @@ public class AdminCatalogController : ControllerBase
 
         var cities = await _db.Cities
             .AsNoTracking()
+            .Where(x => !x.IsDeleted)
             .OrderBy(x => x.NameEn)
             .Select(x => new { x.Id, x.NameAr, x.NameEn, x.IsActive })
             .ToListAsync(cancellationToken);
@@ -176,7 +177,7 @@ public class AdminCatalogController : ControllerBase
     {
        
 
-        var city = await _db.Cities.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        var city = await _db.Cities.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
         if (city is null)
             return NotFound(new { code = "city_not_found" });
 
@@ -189,6 +190,21 @@ public class AdminCatalogController : ControllerBase
         return Ok(new { city.Id, city.NameAr, city.NameEn, city.IsActive });
     }
 
+    // Soft delete: the row stays in the database
+    [HttpDelete("cities/{id:int}")]
+    public async Task<IActionResult> DeleteCity(int id, CancellationToken cancellationToken)
+    {
+        var city = await _db.Cities.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+        if (city is null)
+            return NotFound(new { code = "city_not_found" });
+
+        city.IsDeleted = true;
+        city.IsActive = false;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
+
     // --- Categories ---
 
     [HttpGet("categories")]
@@ -197,6 +213,7 @@ public class AdminCatalogController : ControllerBase
 
         var categories = await _db.Categories
             .AsNoTracking()
+            .Where(x => !x.IsDeleted)
             .OrderBy(x => x.NameEn)
             .Select(x => new
             {
@@ -268,7 +285,7 @@ public class AdminCatalogController : ControllerBase
     {
         
 
-        var category = await _db.Categories.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        var category = await _db.Categories.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
         if (category is null)
             return NotFound(new { code = "category_not_found" });
 
@@ -332,6 +349,23 @@ public class AdminCatalogController : ControllerBase
     // ==============================
     // Get Providers
     // ==============================
+
+    [HttpDelete("categories/{id:int}")]
+    public async Task<IActionResult> DeleteCategory(int id, CancellationToken cancellationToken)
+    {
+        var category = await _db.Categories.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+        if (category is null)
+            return NotFound(new { code = "category_not_found" });
+
+        if (await _db.Providers.AnyAsync(p => p.CategoryId == id, cancellationToken))
+            return Conflict(new { code = "category_has_providers" });
+
+        category.IsDeleted = true;
+        category.IsActive = false;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
 
     [HttpGet("providers")]
     public async Task<IActionResult> GetProviders(

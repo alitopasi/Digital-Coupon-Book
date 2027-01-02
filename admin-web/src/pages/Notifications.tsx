@@ -1,0 +1,6 @@
+// Notifications page.
+import { Fragment, useState } from 'react';
+import { Heading, Icon, Metric, MiniOrders, Panel, QuotaLine, Status, Table } from '../components/ui';
+import type { Activity, Book, Category, City, Customer, Merchant, Order, Promo, Voucher } from '../data/demo';
+
+export function Notifications({notice,setNotice,onSend}:{notice:string;setNotice:(s:string)=>void;onSend:()=>void}){return <><Heading eyebrow="التواصل" title="إشعارات العملاء" description="اكتب الإشعار وراجع المعاينة قبل الإرسال."/><div className="dashboard-grid"><Panel><div className="field-stack"><label className="field">نص الإشعار<textarea value={notice} onChange={e=>setNotice(e.target.value)} placeholder="اكتب رسالة قصيرة للعملاء..." rows={5}/></label><label className="field">من سيصله الإشعار<select><option>كل العملاء</option><option>العملاء النشطون</option></select></label><button className="primary-btn" onClick={onSend}><Icon name="bell" size={16}/>إرسال الإشعار</button></div></Panel><Panel><h2>المعاينة</h2><div className="notice-preview"><span className="quick-icon q-yellow"><Icon name="gift"/></span><div><b>Irbidbook</b><p>{notice||'سيظهر نص الإشعار هنا.'}</p><small>الآن</small></div></div></Panel></div></>}
